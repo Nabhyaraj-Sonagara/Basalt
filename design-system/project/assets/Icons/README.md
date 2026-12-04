@@ -1,6 +1,6 @@
 # Icons
 
-Basalt's own set: 24×24 grid, 1.75px stroke, round caps and joins, single ink drawn with `currentColor`. Where an icon needs a container shape it is a hexagon, never a circle (search's lens, task, new note, settings' nut, the daily cell).
+Basalt's own set: 24×24 grid, 1.75px stroke, round caps and joins, single ink drawn with `currentColor`. Where an icon needs a container shape it is a hexagon with worn corners (radius = side ÷ 4), never a circle (search's lens, task, new note, settings' nut, the daily cell).
 
 Inline the SVG so it takes CSS `color` (as an `<img>` it renders black). Default ink is `ink-muted`; `ink` when active or hovered; `honey-text` for the active tree item; `on-honey` on a honey fill. Render at 16px in dense chrome (tree, tabs) and 20px in toolbars; never below 14px.
 

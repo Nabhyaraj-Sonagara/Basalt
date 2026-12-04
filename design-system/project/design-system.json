@@ -4,15 +4,15 @@
     "Icons": {
       "files": {
         "backlinks.svg": {
-          "blob": "aaf4c97eba0990280038e14e9a06593a",
+          "blob": "ef8741eb491d27a6a0e785c6d9bd6b3e",
           "name": "backlinks.svg",
-          "size": 282,
+          "size": 463,
           "type": "image/svg+xml"
         },
         "comb.svg": {
-          "blob": "9cf90494ad38fb598459a42c49d06c82",
+          "blob": "7af468942b83c52d60f3b3937fd882a5",
           "name": "comb.svg",
-          "size": 370,
+          "size": 837,
           "type": "image/svg+xml"
         },
         "command.svg": {
@@ -22,9 +22,9 @@
           "type": "image/svg+xml"
         },
         "daily.svg": {
-          "blob": "b20ef37563a103041a19a643595a7ed8",
+          "blob": "5c65a75eddb4f4dff6363491cf1078f1",
           "name": "daily.svg",
-          "size": 325,
+          "size": 522,
           "type": "image/svg+xml"
         },
         "folder.svg": {
@@ -40,9 +40,9 @@
           "type": "image/svg+xml"
         },
         "new-note.svg": {
-          "blob": "556d0d7ab106688892752d71815db8fc",
+          "blob": "2279385fd1380c8976db4cfe344fa10a",
           "name": "new-note.svg",
-          "size": 279,
+          "size": 460,
           "type": "image/svg+xml"
         },
         "note.svg": {
@@ -58,27 +58,27 @@
           "type": "image/svg+xml"
         },
         "search.svg": {
-          "blob": "056fce3b9949c4c733dc6ffdaa4e6f03",
+          "blob": "fc53463e91fff3b470a0fc37c3cb248e",
           "name": "search.svg",
-          "size": 279,
+          "size": 462,
           "type": "image/svg+xml"
         },
         "settings.svg": {
-          "blob": "c36c80a783b43ad08f22b57736dc4ffe",
+          "blob": "cd22463fd33b39ae8dbfb005f422d0b4",
           "name": "settings.svg",
-          "size": 268,
+          "size": 461,
           "type": "image/svg+xml"
         },
         "tag.svg": {
-          "blob": "48ed4f7e84c08c11cac739966df251e6",
+          "blob": "50dcf76506f420aaebc305173e02e92e",
           "name": "tag.svg",
-          "size": 253,
+          "size": 431,
           "type": "image/svg+xml"
         },
         "task.svg": {
-          "blob": "fbfc0ec1def12f29c962f53db14c2bb0",
+          "blob": "be10a4c0ee40c50130951d3153c95a0c",
           "name": "task.svg",
-          "size": 286,
+          "size": 467,
           "type": "image/svg+xml"
         },
         "wikilink.svg": {
@@ -110,27 +110,27 @@
     "Logos": {
       "files": {
         "basalt-app-icon.svg": {
-          "blob": "8607cd419af4260111e3bf92a2d9d311",
+          "blob": "8da3c3041e982ee9ec655bd052cee837",
           "name": "basalt-app-icon.svg",
-          "size": 812,
+          "size": 1929,
           "type": "image/svg+xml"
         },
         "basalt-causeway.svg": {
-          "blob": "f522debfe66301381ab9cbf67c911ed3",
+          "blob": "08ea0b31a167833272f9ad148e65451a",
           "name": "basalt-causeway.svg",
-          "size": 1229,
+          "size": 2823,
           "type": "image/svg+xml"
         },
         "basalt-mark-mono.svg": {
-          "blob": "0398f2b04cc2ec5286786229c7104a00",
+          "blob": "98988200d2df601bf44dee75491ccb79",
           "name": "basalt-mark-mono.svg",
-          "size": 558,
+          "size": 1231,
           "type": "image/svg+xml"
         },
         "basalt-mark.svg": {
-          "blob": "b48f77ac2a610bb64970e09316b8b889",
+          "blob": "55718bca072889182ce1604532255ada",
           "name": "basalt-mark.svg",
-          "size": 715,
+          "size": 1627,
           "type": "image/svg+xml"
         }
       },
@@ -159,9 +159,9 @@
   ],
   "lastChange": {
     "by": "Claude",
-    "at": "2026-11-16T08:39:03Z",
+    "at": "2026-12-04T07:08:30Z",
     "via": "Claude Code",
-    "note": "Logo is now a plain basalt column (honey moves to the app icon tile); added SettingRow, Toggle, Select and Toast."
+    "note": "Hexagons now have worn corners (radius = side/4) across tokens, icons, logo and comb; roomier spacing scale, leading and layout tokens; settings use a hanging label column."
   },
   "layout": "files",
   "libraries": [
