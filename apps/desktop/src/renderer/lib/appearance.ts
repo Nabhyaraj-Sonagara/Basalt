@@ -104,7 +104,7 @@ export function applyAppearance(a: Appearance = current): void {
   } else for (const k of ['--honey', '--pollen', '--honey-soft', '--honey-text', '--focus']) set(k, null);
   set('--editor-font', FONT[a.editorFont]);
   set('--editor-size', `${a.editorSize}px`);
-  set('--editor-line', `${Math.round(a.editorSize * 1.65)}px`);
+  set('--editor-line', `${Math.round((a.editorSize * 30) / 17)}px`);
   set('--line-width', WIDTH[a.lineWidth]);
   set('--icon-size', `${a.iconSize}px`);
   set('--font-ui-override', a.uiFont === 'system' ? 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif' : null);

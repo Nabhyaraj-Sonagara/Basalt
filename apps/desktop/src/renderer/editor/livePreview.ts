@@ -19,7 +19,7 @@ export interface LiveContext {
 const IMAGE = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif']);
 
 const TASK_SVG =
-  '<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><polygon class="bs-task-ring" points="9,0.5 17.2,5.25 17.2,14.75 9,19.5 0.8,14.75 0.8,5.25"></polygon><polygon class="bs-task-hex" points="9,3 15,6.5 15,13.5 9,17 3,13.5 3,6.5"></polygon><path class="bs-task-check" d="M5.8 10.2l2.2 2.2 4.3-4.6"></path></svg>';
+  '<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path class="bs-task-ring" d="M7.81 1.19A2.38 2.38 0 0 1 10.19 1.19L16.04 4.56A2.38 2.38 0 0 1 17.23 6.62L17.23 13.38A2.38 2.38 0 0 1 16.04 15.44L10.19 18.81A2.38 2.38 0 0 1 7.81 18.81L1.96 15.44A2.38 2.38 0 0 1 0.77 13.38L0.77 6.62A2.38 2.38 0 0 1 1.96 4.56Z"></path><path class="bs-task-hex" d="M8.12 3.51A1.75 1.75 0 0 1 9.88 3.51L14.19 5.99A1.75 1.75 0 0 1 15.06 7.51L15.06 12.49A1.75 1.75 0 0 1 14.19 14.01L9.88 16.49A1.75 1.75 0 0 1 8.12 16.49L3.81 14.01A1.75 1.75 0 0 1 2.94 12.49L2.94 7.51A1.75 1.75 0 0 1 3.81 5.99Z"></path><path class="bs-task-check" d="M5.8 10.2l2.2 2.2 4.3-4.6"></path></svg>';
 
 class TaskWidget extends WidgetType {
   constructor(

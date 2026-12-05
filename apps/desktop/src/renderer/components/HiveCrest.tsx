@@ -64,20 +64,55 @@ function prism(c: Column, key: number) {
   );
 }
 
+/**
+ * A closed polygon with worn corners: each outer corner becomes a circular arc of radius r
+ * (Basalt's hexagons use a quarter of the side), while the straight edges stay crisp.
+ */
+function wornPath(points: [number, number][], r: number): string {
+  const f = (n: number) => Number(n.toFixed(2));
+  let d = '';
+  points.forEach((p, i) => {
+    const a = points[(i + points.length - 1) % points.length];
+    const b = points[(i + 1) % points.length];
+    const ua = [a[0] - p[0], a[1] - p[1]];
+    const ub = [b[0] - p[0], b[1] - p[1]];
+    const la = Math.hypot(ua[0], ua[1]);
+    const lb = Math.hypot(ub[0], ub[1]);
+    const angle = Math.acos((ua[0] * ub[0] + ua[1] * ub[1]) / (la * lb));
+    const t = r / Math.tan(angle / 2);
+    const s = [p[0] + (ua[0] / la) * t, p[1] + (ua[1] / la) * t];
+    const e = [p[0] + (ub[0] / lb) * t, p[1] + (ub[1] / lb) * t];
+    d += `${i ? 'L' : 'M'}${f(s[0])} ${f(s[1])}A${r} ${r} 0 0 1 ${f(e[0])} ${f(e[1])}`;
+  });
+  return `${d}Z`;
+}
+
+/** The crest's pointy-top hexagon, corners worn to a quarter of its 28-unit side. */
+const HEX = wornPath(
+  [
+    [32, 2],
+    [60, 18],
+    [60, 46],
+    [32, 62],
+    [4, 46],
+    [4, 18],
+  ],
+  7,
+);
+
 export function HiveCrest({ name, size = 32, icon, color }: { name: string; size?: number; icon?: string; color?: string }) {
   const { tint, cols } = columns(name);
   const bg = color && /^#[0-9a-f]{6}$/i.test(color) ? color : tint;
-  const hex = '32,2 60,18 60,46 32,62 4,46 4,18';
   const id = `crest-${Math.abs([...name].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7))}`;
   return (
     <svg className="hive-crest" width={size} height={size} viewBox="0 0 64 64" role="img" aria-label={`${name} hive`}>
       <defs>
         <clipPath id={id}>
-          <polygon points={hex} />
+          <path d={HEX} />
         </clipPath>
       </defs>
-      <polygon points={hex} fill={bg} opacity={0.28} />
-      <polygon points={hex} fill="none" stroke={bg} strokeWidth={2.5} strokeLinejoin="round" />
+      <path d={HEX} fill={bg} opacity={0.28} />
+      <path d={HEX} fill="none" stroke={bg} strokeWidth={2.5} strokeLinejoin="round" />
       {icon ? (
         <text x="32" y="33" textAnchor="middle" dominantBaseline="central" fontSize="30">
           {icon}

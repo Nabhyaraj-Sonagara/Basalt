@@ -66,7 +66,9 @@ function HiveIdentity() {
         <HiveCrest name={hive.info.name} size={64} icon={identity.icon} color={identity.color} />
         <div className="swatches" role="group" aria-label="Hive colour">
           {HIVE_COLORS.map((c) => (
-            <button key={c} className={`swatch${identity.color === c ? ' on' : ''}`} style={{ background: c }} aria-label={`Hive colour ${c}`} onClick={() => void saveHiveAppearance({ color: c })} />
+            <span key={c} className="swatch-cell">
+              <button className={`swatch${identity.color === c ? ' on' : ''}`} style={{ background: c }} aria-label={`Hive colour ${c}`} onClick={() => void saveHiveAppearance({ color: c })} />
+            </span>
           ))}
           <Button size="sm" variant="quiet" onClick={() => void saveHiveAppearance({ color: undefined })}>
             Automatic
@@ -131,7 +133,9 @@ export function AppearanceSettings({ snippetsSection }: { snippetsSection: React
         <SettingRow label="Accent" description="Buttons, links, selection and the active tab.">
           <div className="swatches" role="group" aria-label="Accent colour">
             {ACCENTS.map((a) => (
-              <button key={a.name} className={`swatch${look.accent === a.hex ? ' on' : ''}`} style={{ background: a.hex ?? '#e8a317' }} title={a.name} aria-label={`${a.name} accent`} onClick={() => setAppearance({ accent: a.hex })} />
+              <span key={a.name} className="swatch-cell">
+                <button className={`swatch${look.accent === a.hex ? ' on' : ''}`} style={{ background: a.hex ?? '#e8a317' }} title={a.name} aria-label={`${a.name} accent`} onClick={() => setAppearance({ accent: a.hex })} />
+              </span>
             ))}
             <input className="swatch-custom" type="color" aria-label="Custom accent colour" value={look.accent ?? '#e8a317'} onChange={(e) => setAppearance({ accent: e.target.value })} />
           </div>

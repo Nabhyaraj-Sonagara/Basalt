@@ -25,7 +25,7 @@ function add(name, value) {
 }
 
 for (const t of tokens.color.tokens) add(t.name, t.value);
-for (const group of ['spacing', 'radius', 'shape', 'shadow', 'timing']) {
+for (const group of ['spacing', 'radius', 'shape', 'shadow', 'timing', 'layout']) {
   for (const t of tokens[group].tokens) add(t.name, t.value);
 }
 for (const [fam, stack] of Object.entries(tokens.type.families)) add(`font-${fam}`, stack);

@@ -1,0 +1,211 @@
+/* Basalt — generated from tokens.json */
+:root, [data-theme="comb"] {
+  --surface: #fbf6ea; /* Page and editor background. Beeswax in Comb, cooled stone in Basalt. */
+  --surface-raised: #fffdf7; /* Cards, menus, the command palette, the active tab. */
+  --surface-sunken: #f2e9d4; /* Sidebar, inactive tab strip, code blocks. */
+  --surface-hover: #efe3c6; /* Hover fill for rows, tree items and quiet buttons on any surface. */
+  --line: #e5d6b4; /* Hairlines and dividers between panes. Decorative only: never the sole edge of a control. */
+  --line-strong: #8f7a52; /* Borders of inputs and secondary buttons; holds 3:1 on surface, surface-raised and surface-sunken. */
+  --ink: #1f1b16; /* Primary text, on surface, surface-raised, surface-sunken, surface-hover and honey-soft. */
+  --ink-muted: #5c5143; /* Secondary text, metadata, placeholder and tree icons, on every surface token. */
+  --ink-faint: #7a6c58; /* Timestamps and counts only, on surface and surface-raised (4.5:1). Never on surface-sunken body copy. */
+  --honey: #e8a317; /* The brand fill: primary button, filled task cell, selected comb cell, the logo's cap. A fill, not a text colour — text on it is on-honey. */
+  --on-honey: #1f1b16; /* Text and icons on a honey or pollen fill. Never white. */
+  --honey-text: #8a5200; /* Honey as text: wikilinks, active tree item, the selected tab marker; on surface, surface-raised and honey-soft. */
+  --honey-soft: #fbe6ae; /* Tinted ground: tags, selected tree row, hovered wikilink, tip callouts. Text on it is ink or honey-text. */
+  --pollen: #ffd84d; /* ==Highlight== marks and search hits. Text on it is on-honey in both themes. */
+  --wax: #f6dc9a; /* Well-linked comb cells (weight 2) and the honeycomb pattern on empty states. Decorative ground; text on it is ink. */
+  --stone: #2a2622; /* The column body in the logo and large brand blocks. Decorative; text on it is stone-ink. */
+  --stone-light: #4a443d; /* The lit face of a column in illustrations. Decorative only. */
+  --stone-ink: #f3ead8; /* Text on a stone block (the app icon, dark marketing bands). */
+  --focus: #8a5200; /* Keyboard focus ring colour; solid, 3:1 or better on every surface in both themes. Used through the focus-ring shadow. */
+  --moss: #2f6a3a; /* Success and synced status, as text or icon on surface and moss-soft. Always paired with a word or check icon. */
+  --moss-soft: #dcefd8; /* Tinted ground behind moss text. */
+  --ember: #b3261e; /* Danger, conflicts, destructive actions; as text or icon on surface and ember-soft. Always paired with a word or icon. */
+  --ember-soft: #f8dcd6; /* Tinted ground behind ember text; the warning callout. */
+  --on-ember: #ffffff; /* Text on an ember fill (the destructive button). */
+  --sky: #245d8a; /* Informational callouts and external links (a link that leaves the vault); on surface and sky-soft. */
+  --sky-soft: #dbe9f4; /* Tinted ground behind sky text; the info callout. */
+  --link: var(--honey-text); /* Internal wikilinks — an alias of honey-text so a theme that moves honey moves links. */
+  --scrim: #1f1b1666; /* Overlay behind the command palette and modals. */
+  --shadow-sm: 0 1px 0 #1f1b160d, 0 1px 3px #1f1b1614; /* Cards, the active tab, inputs at rest. */
+  --shadow-lg: 0 6px 12px #1f1b1614, 0 18px 40px -6px #1f1b1633; /* The command palette, menus, hover previews — anything floating. */
+  --focus-ring: 0 0 0 2px #fbf6ea, 0 0 0 4px #8a5200; /* Keyboard focus on rectangles: a 2px surface gap, then 2px of solid focus. Hex-clipped controls can't show it (clip-path cuts shadows): they take a 2px solid focus outline on an unclipped wrapper instead. */
+}
+[data-theme="basalt"] {
+  --surface: #171513;
+  --surface-raised: #221f1c;
+  --surface-sunken: #0f0e0c;
+  --surface-hover: #2c2824;
+  --line: #36312b;
+  --line-strong: #7d7264;
+  --ink: #f3ead8;
+  --ink-muted: #b4a892;
+  --ink-faint: #998d7a;
+  --honey: #f2b233;
+  --on-honey: #1a1610;
+  --honey-text: #f5c25a;
+  --honey-soft: #3b2b0b;
+  --pollen: #ffd84d;
+  --wax: #5a4210;
+  --stone: #3a352f;
+  --stone-light: #4f4840;
+  --stone-ink: #f3ead8;
+  --focus: #f5c25a;
+  --moss: #86c98f;
+  --moss-soft: #16301b;
+  --ember: #ff8a7a;
+  --ember-soft: #3d1612;
+  --on-ember: #1a1610;
+  --sky: #8cc0ea;
+  --sky-soft: #132a3d;
+  --link: var(--honey-text);
+  --scrim: #000000a6;
+  --shadow-sm: 0 1px 2px #000000b3;
+  --shadow-lg: 0 18px 40px -6px #000000d9, 0 0 0 1px #36312b;
+  --focus-ring: 0 0 0 2px #171513, 0 0 0 4px #f5c25a;
+}
+:root {
+  --space-1: 4px; /* Icon-to-label gap; padding inside a tag. */
+  --space-2: 8px; /* Inside controls; between tree rows' icon and text. */
+  --space-3: 12px; /* Control horizontal padding; between related rows. */
+  --space-4: 16px; /* Card and callout padding; sidebar gutter. */
+  --space-6: 24px; /* Between note blocks and dialog sections. */
+  --space-8: 32px; /* Editor side padding at narrow widths. */
+  --space-12: 48px; /* Editor top padding; between page-level sections. */
+  --radius-xs: 2px; /* Inline code, kbd keys, highlight marks. */
+  --radius-sm: 4px; /* Buttons, inputs, tree rows, tabs. */
+  --radius-md: 8px; /* Cards, callouts, menus, the command palette. */
+  --hex-flat: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); /* Flat-top hexagon: comb cells, the empty-state pattern. Width = height × 1.1547. */
+  --hex-pointy: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); /* Pointy-top hexagon: avatars, vault badges, task cells, icon wells. Height = width × 1.1547. */
+  --hex-chip: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%); /* Hex-ended chip, Basalt's pill: tags and count badges. Ends are 9px deep for a 22px-tall chip. */
+  --duration-fast: 120ms; /* Hover and press feedback. */
+  --duration-base: 200ms; /* Menus, palettes, a task cell filling. */
+  --ease-settle: cubic-bezier(0.2, 0.7, 0.2, 1); /* Every transition. No springs, no overshoot. */
+  --font-display: "Bricolage Grotesque", "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: Literata, "Iowan Old Style", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-display: 750 48px/52px var(--font-display); /* Marketing and onboarding headlines. One per screen. */
+  --text-title: 700 32px/38px var(--font-display); /* A note's title (the H1 at the top of the editor). */
+  --text-heading: 650 22px/28px var(--font-display); /* H2 inside notes; dialog and settings section titles. */
+  --text-ui: 500 14px/20px var(--font-sans); /* Buttons, tree items, tabs, menu rows. */
+  --text-ui-strong: 650 14px/20px var(--font-sans); /* Active tree item, vault name, dialog buttons. */
+  --text-label: 600 12px/16px var(--font-sans); /* Uppercase section labels in the sidebar and panels. Uppercase is applied in CSS, written in sentence case. */
+  --text-caption: 500 12px/16px var(--font-sans); /* Timestamps, word counts, status bar. */
+  --text-prose: 400 17px/28px var(--font-serif); /* Note body text in the editor and reading view. */
+  --text-prose-small: 400 15px/24px var(--font-serif); /* Hover previews, callout bodies, search result excerpts. */
+  --text-code: 400 14px/22px var(--font-mono); /* Code blocks, inline code, raw markdown in source mode, keyboard hints. */
+}
+.display {
+  font-family: var(--font-display);
+  font-size: 48px;
+  line-height: 52px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+.title {
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.heading {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.ui {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.ui-strong {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.caption {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.prose {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 28px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.prose-small {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.code {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("fonts/BricolageGrotesque-Variable.woff2") format("woff2");
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("fonts/HankenGrotesk-Variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("fonts/HankenGrotesk-Italic-Variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("fonts/Literata-Variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("fonts/Literata-Italic-Variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/JetBrainsMono-Variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
