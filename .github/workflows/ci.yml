@@ -161,7 +161,7 @@ jobs:
           test "$(sudo stat -c %a "$dir/.env")" = 600
           # Through Caddy, with its internal certificate standing in for Let's Encrypt.
           sudo sed -i 's/^\tencode zstd gzip$/\ttls internal\n\tencode zstd gzip/' "$dir/Caddyfile"
-          (cd "$dir" && sudo docker compose restart caddy && sleep 5 && sudo docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/root.crt")
+          (cd "$dir" && sudo docker compose restart caddy && sleep 5 && sudo docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/root.crt" && sudo chmod a+r "$RUNNER_TEMP/root.crt")
           c() { curl -sS --cacert "$RUNNER_TEMP/root.crt" --resolve sync.basalt.test:443:127.0.0.1 "$@"; }
           c https://sync.basalt.test/healthz | grep -q '"ok":true'
           code=$(head -c 9000000 /dev/zero | c -X PUT --data-binary @- -o /dev/null -w '%{http_code}' https://sync.basalt.test/v1/hives/x/files/y)
