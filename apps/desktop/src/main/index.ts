@@ -7,10 +7,14 @@ import {
   PROVIDER_PRESETS,
   SemanticIndex,
   buildSystemPrompt,
+  CLAUDE_CONSOLE_DOCS,
+  CLAUDE_CONSOLE_LOGIN,
+  claudeConsoleSignIn,
   createEmbedder,
   createProvider,
   extractIllustration,
   illustrationPrompt,
+  openAiBaseUrl,
   type ProviderConfig,
   type SemanticHit,
 } from '@basalt/ai';
@@ -19,7 +23,7 @@ import { editableContextMenu, installMenu } from './menu';
 import { checkForUpdates, initUpdater, installUpdate, updateStatus } from './updater';
 import { SyncController } from './sync';
 import { startMcpMode } from './mcp-mode';
-import { connectClient, connectStatus, disconnectClient, mcpLaunchCommand } from './connect';
+import { connectClient, connectStatus, disconnectClient, findExecutable, mcpLaunchCommand } from './connect';
 import { detectLocalModels, signInWithOpenRouter } from './openrouter';
 import { PAGE_CSP, PAGE_SCHEME, pageResponse } from './pages';
 import { PLUGIN_CSP, PLUGIN_SCHEME, listPlugins, parseManifest, pluginResponse } from './plugins';
@@ -177,12 +181,19 @@ function providerConfig(id: string): ProviderConfig {
   return { ...p, apiKey: keyFor(id) };
 }
 
-function aiSettings(): AiSettings {
+async function aiSettings(): Promise<AiSettings> {
+  // Only checks that a Claude Console sign-in exists (made with `ant auth login`).
+  // Basalt never reads the token: the Anthropic SDK picks it up when no key is set.
+  const consoleSignIn = await claudeConsoleSignIn();
   return {
-    providers: ai.providers.map((p) => ({ ...p, hasKey: !!keyFor(p.id) })),
+    providers: ai.providers.map((p) => {
+      const hasKey = !!keyFor(p.id);
+      return { ...p, hasKey, signedIn: p.kind === 'anthropic' && !hasKey && consoleSignIn.signedIn };
+    }),
     chatProvider: ai.chatProvider,
     embeddings: ai.embeddings,
     keychain: keychain(),
+    claudeConsole: { ...consoleSignIn, cli: !!findExecutable('ant'), loginCommand: CLAUDE_CONSOLE_LOGIN, docsUrl: CLAUDE_CONSOLE_DOCS },
   };
 }
 
@@ -267,7 +278,9 @@ async function illustrate(req: IllustrateRequest): Promise<{ text: string }> {
 }
 
 async function saveProvider(p: ProviderSettings, apiKey?: string | null): Promise<AiSettings> {
-  const { hasKey: _ignored, ...cfg } = p;
+  const { hasKey: _ignored, signedIn: _signedIn, ...cfg } = p;
+  // `http://localhost:1234` means `http://localhost:1234/v1` (LM Studio and friends only answer under /v1).
+  if (cfg.kind === 'openai-compatible' && cfg.baseUrl) cfg.baseUrl = openAiBaseUrl(cfg.baseUrl);
   const i = ai.providers.findIndex((x) => x.id === cfg.id);
   if (i >= 0) ai.providers[i] = cfg;
   else ai.providers.push(cfg);

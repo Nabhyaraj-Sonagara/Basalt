@@ -47,14 +47,16 @@ Basalt is a local-first Markdown notes app built so AI can work with your notes 
 - **Assistant** that answers using your current note, your selection, or relevant notes from across the hive, and links the notes it used. It works with Claude, OpenAI, Gemini, and any OpenAI-compatible endpoint, including **local models** in Ollama or LM Studio. API keys stay in your system keychain.
 - **Use the AI plan you already pay for**: Settings → AI apps and agents → **Connect** sets your hive up in Claude Desktop, Claude Code or Codex in one click. They start Basalt in the background (`Basalt --mcp`) and work on your notes with your Claude or ChatGPT subscription; no API key, no Node install.
 - **No API key needed for the built-in assistant either**: **Sign in with OpenRouter** (approve Basalt in your browser) or use **Ollama / LM Studio**, which Basalt finds on your computer.
+- **Claude with a Claude Console sign-in instead of a key**: add Claude in Settings → Assistant and run `ant auth login` once in a terminal (Anthropic's [`ant` CLI](https://platform.claude.com/docs/en/manage-claude/authentication#sign-in-with-the-cli)). Basalt finds the sign-in and uses it through Anthropic's SDK; it never reads or stores the token. Usage is billed to your Claude Console (API) account, not a claude.ai plan; Max, Ultra and Team plans include monthly API credits you can apply to that account. To use a claude.ai plan directly, use **Connect** above.
 - **`basalt mcp`**: an MCP server, so Claude Code, Claude Desktop or any other MCP client can search, read, create, append to, set properties on and rename notes. It has no delete tool, and replacing a whole note requires an explicit flag.
 - **`basalt` CLI** with `--json` on every command, for scripts and agents.
 - **`.basalt/agents.md`**: a short conventions file that tells agents and the assistant how your hive is organised.
 
 **Sync across devices**
 - **End-to-end encrypted sync** through a server you run. Notes, file names and hive names are encrypted on your device before upload, so the server can't read them. Edits merge automatically; if a note changed on two devices at once, both versions are kept.
+- Sync is for notes: Markdown, mind maps, canvases, HTML pages and Basalt's settings and plugins travel; images, PDFs and other attachments stay on the device they were added on. The server enforces small limits (2 MB per note, 100 MB per account by default).
 - Sign up and connect a hive in **Settings → Sync**. The status bar shows whether you're synced, offline or paused.
-- The server (`apps/sync-server`) runs on one small cloud machine with Docker. See [deploying sync on AWS](deploy/aws/README.md).
+- The server (`apps/sync-server`) runs on one small cloud machine with Docker; one command sets it up. See [deploying sync on AWS](deploy/aws/README.md).
 
 Basalt opens an existing folder of Markdown notes as it is. App state lives in `.basalt/` inside the hive; your notes stay plain Markdown. See [format compatibility](docs/research/format-compat.md).
 
@@ -162,7 +164,7 @@ node packages/cli/dist/basalt.mjs -H ~/Notes query --where '[status:active]' --s
 ANTHROPIC_API_KEY=… node packages/cli/dist/basalt.mjs -H ~/Notes ask 'What did I decide about the launch?'
 ```
 
-`ask` uses whichever provider has a key set: `ANTHROPIC_API_KEY` (Claude, default model `claude-opus-5-5`), `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`, or `BASALT_OPENAI_COMPAT_URL` for any OpenAI-compatible server. For semantic search with a provider's embedding model, set `BASALT_EMBEDDINGS=<provider id>`.
+`ask` uses whichever provider has a key set: `ANTHROPIC_API_KEY` or a Claude Console sign-in from `ant auth login` (Claude, default model `claude-opus-5-5`), `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`, or `BASALT_OPENAI_COMPAT_URL` for any OpenAI-compatible server. For semantic search with a provider's embedding model, set `BASALT_EMBEDDINGS=<provider id>`.
 
 In the app, **Settings → Agents and CLI** shows these commands already filled in for the hive you have open.
 
@@ -177,7 +179,7 @@ In the app, **Settings → Agents and CLI** shows these commands already filled 
 | `packages/ui` | The Basalt design system for React, with tokens generated from `design-system/project/tokens.json` |
 | `apps/desktop` | The Electron app: main process, sandboxed preload and React renderer |
 | `apps/sync-server` | The sync server (Node, Postgres, disk or S3 storage) and its Docker image |
-| `deploy/aws` | Docker Compose, HTTPS and backups for running the sync server on EC2 |
+| `deploy/aws` | Setup script, Docker Compose, HTTPS and backups for running the sync server on EC2 |
 | `design-system/` | The Basalt design system |
 | `fixtures/sample-hive` | A sample hive, used by the tests and offered on the start screen |
 | `docs/` | Feature inventory, format notes and the security audit |

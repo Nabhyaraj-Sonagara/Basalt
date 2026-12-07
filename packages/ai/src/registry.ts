@@ -15,15 +15,17 @@ export interface ProviderPreset {
   local?: boolean;
   /** Environment variable the CLI and MCP server read the key from. */
   envKey?: string;
+  /** Works without a key when there's a Claude Console sign-in (`ant auth login`). */
+  consoleSignIn?: boolean;
 }
 
 /** Starting points shown in Settings. Model fields are editable, and "Load models" lists what the endpoint serves. */
 export const PROVIDER_PRESETS: ProviderPreset[] = [
-  { id: 'claude', kind: 'anthropic', label: 'Claude', model: DEFAULT_CLAUDE_MODEL, needsKey: true, envKey: 'ANTHROPIC_API_KEY' },
+  { id: 'claude', kind: 'anthropic', label: 'Claude', model: DEFAULT_CLAUDE_MODEL, needsKey: true, envKey: 'ANTHROPIC_API_KEY', consoleSignIn: true },
   { id: 'openai', kind: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: '', embeddingModel: 'text-embedding-3-small', needsKey: true, envKey: 'OPENAI_API_KEY' },
   { id: 'gemini', kind: 'gemini', label: 'Google Gemini', model: '', embeddingModel: 'text-embedding-004', needsKey: true, envKey: 'GEMINI_API_KEY' },
-  { id: 'ollama', kind: 'openai-compatible', label: 'Ollama (local)', baseUrl: 'http://localhost:11434/v1', model: '', embeddingModel: 'nomic-embed-text', needsKey: false, local: true },
-  { id: 'lmstudio', kind: 'openai-compatible', label: 'LM Studio (local)', baseUrl: 'http://localhost:1234/v1', model: '', needsKey: false, local: true },
+  { id: 'ollama', kind: 'openai-compatible', label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1', model: '', embeddingModel: 'nomic-embed-text', needsKey: false, local: true },
+  { id: 'lmstudio', kind: 'openai-compatible', label: 'LM Studio (local)', baseUrl: 'http://127.0.0.1:1234/v1', model: '', needsKey: false, local: true },
   { id: 'openrouter', kind: 'openai-compatible', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', model: '', needsKey: true, envKey: 'OPENROUTER_API_KEY' },
   { id: 'groq', kind: 'openai-compatible', label: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', model: '', needsKey: true, envKey: 'GROQ_API_KEY' },
   { id: 'mistral', kind: 'openai-compatible', label: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', model: '', embeddingModel: 'mistral-embed', needsKey: true, envKey: 'MISTRAL_API_KEY' },
@@ -51,12 +53,16 @@ export function createEmbedder(config?: ProviderConfig | null): Embedder {
   return new HashedEmbedder();
 }
 
-/** Provider configs from environment variables, for the CLI and MCP server. */
-export function providersFromEnv(env: Record<string, string | undefined> = process.env): ProviderConfig[] {
+/**
+ * Provider configs from environment variables, for the CLI and MCP server. With
+ * `claudeConsole: true` (a Claude Console sign-in exists, see claudeConsoleSignIn), Claude is
+ * offered without ANTHROPIC_API_KEY and the SDK uses that sign-in.
+ */
+export function providersFromEnv(env: Record<string, string | undefined> = process.env, o: { claudeConsole?: boolean } = {}): ProviderConfig[] {
   const out: ProviderConfig[] = [];
   for (const p of PROVIDER_PRESETS) {
     const key = p.envKey ? env[p.envKey] : undefined;
-    if (p.needsKey && !key) continue;
+    if (p.needsKey && !key && !(p.consoleSignIn && o.claudeConsole)) continue;
     if (p.local) continue;
     out.push({ id: p.id, kind: p.kind, label: p.label, baseUrl: p.baseUrl, apiKey: key, model: env[`BASALT_${p.id.toUpperCase()}_MODEL`] || p.model, embeddingModel: p.embeddingModel });
   }

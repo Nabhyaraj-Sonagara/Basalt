@@ -102,15 +102,18 @@ export async function detectLocalModels(): Promise<LocalModels[]> {
   };
   const isEmbed = (m: string) => /embed|bge|e5-|nomic|minilm/i.test(m);
   const out: LocalModels[] = [];
-  const ollama = (await probe(`${process.env.BASALT_OLLAMA_URL || 'http://127.0.0.1:11434'}/api/tags`)) as { models?: { name: string }[] } | null;
+  // Saved as 127.0.0.1, the address that answered: `localhost` can resolve to ::1, where these servers don't listen.
+  const ollamaUrl = process.env.BASALT_OLLAMA_URL || 'http://127.0.0.1:11434';
+  const lmstudioUrl = process.env.BASALT_LMSTUDIO_URL || 'http://127.0.0.1:1234';
+  const ollama = (await probe(`${ollamaUrl}/api/tags`)) as { models?: { name: string }[] } | null;
   if (ollama?.models) {
     const names = ollama.models.map((m) => m.name);
-    out.push({ id: 'ollama', label: 'Ollama', baseUrl: `${process.env.BASALT_OLLAMA_URL || 'http://localhost:11434'}/v1`, models: names.filter((m) => !isEmbed(m)), embeddingModels: names.filter(isEmbed) });
+    out.push({ id: 'ollama', label: 'Ollama', baseUrl: `${ollamaUrl}/v1`, models: names.filter((m) => !isEmbed(m)), embeddingModels: names.filter(isEmbed) });
   }
-  const lms = (await probe(`${process.env.BASALT_LMSTUDIO_URL || 'http://127.0.0.1:1234'}/v1/models`)) as { data?: { id: string }[] } | null;
+  const lms = (await probe(`${lmstudioUrl}/v1/models`)) as { data?: { id: string }[] } | null;
   if (lms?.data) {
     const names = lms.data.map((m) => m.id);
-    out.push({ id: 'lmstudio', label: 'LM Studio', baseUrl: `${process.env.BASALT_LMSTUDIO_URL || 'http://localhost:1234'}/v1`, models: names.filter((m) => !isEmbed(m)), embeddingModels: names.filter(isEmbed) });
+    out.push({ id: 'lmstudio', label: 'LM Studio', baseUrl: `${lmstudioUrl}/v1`, models: names.filter((m) => !isEmbed(m)), embeddingModels: names.filter(isEmbed) });
   }
   return out;
 }

@@ -38,6 +38,8 @@ export class AnthropicProvider implements ChatProvider {
       }
     } catch (err) {
       if (err instanceof ProviderError) throw err;
+      const signIn = this.signInError(err);
+      if (signIn) throw signIn;
       if (err instanceof Anthropic.AuthenticationError) throw new ProviderError('Claude rejected the API key. Check it in Settings → Assistant.', 401);
       if (err instanceof Anthropic.RateLimitError) throw new ProviderError('Claude is rate limiting requests. Try again in a moment.', 429, true);
       if (err instanceof Anthropic.NotFoundError) throw new ProviderError(`Claude doesn't recognise the model "${this.config.model}".`, 404);
@@ -48,7 +50,24 @@ export class AnthropicProvider implements ChatProvider {
 
   async listModels(): Promise<string[]> {
     const ids: string[] = [];
-    for await (const m of this.client.models.list()) ids.push(m.id);
+    try {
+      for await (const m of this.client.models.list()) ids.push(m.id);
+    } catch (err) {
+      throw this.signInError(err) ?? err;
+    }
     return ids;
+  }
+
+  /** Without a saved key the SDK uses the Claude Console sign-in (`ant auth login`); explain when that's missing or expired. */
+  private signInError(err: unknown): ProviderError | null {
+    if (this.config.apiKey) return null;
+    const msg = String((err as Error)?.message ?? err);
+    if (/Could not resolve authentication method/i.test(msg)) {
+      return new ProviderError('Claude needs an API key or a Claude Console sign-in. Add one in Settings → Assistant.', 401);
+    }
+    if (err instanceof Anthropic.AuthenticationError || /invalid_grant|ant auth login|refresh token/i.test(msg)) {
+      return new ProviderError('Your Claude Console sign-in has expired. Run "ant auth login" in a terminal, then try again.', 401);
+    }
+    return null;
   }
 }

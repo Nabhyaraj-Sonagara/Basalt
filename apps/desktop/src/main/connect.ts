@@ -41,7 +41,7 @@ const claudeCodeConfig = () => join(home(), '.claude.json');
 const codexConfig = () => join(process.env.CODEX_HOME || join(home(), '.codex'), 'config.toml');
 
 /** Finds a CLI even when the app was started from the Dock or Start menu (with a minimal PATH). */
-function findExecutable(name: string): string | null {
+export function findExecutable(name: string): string | null {
   const exts = process.platform === 'win32' ? ['.cmd', '.exe', ''] : [''];
   const dirs = [
     ...(process.env.PATH ?? '').split(delimiter),
@@ -49,6 +49,7 @@ function findExecutable(name: string): string | null {
     join(home(), '.claude', 'local'),
     join(home(), '.npm-global', 'bin'),
     join(home(), '.bun', 'bin'),
+    join(home(), 'go', 'bin'),
     '/opt/homebrew/bin',
     '/usr/local/bin',
     ...(process.env.APPDATA ? [join(process.env.APPDATA, 'npm')] : []),

@@ -22,6 +22,8 @@ const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 const userData = mkdtempSync(join(tmpdir(), 'basalt-ud-'));
 // A fake home folder, so "Connect" writes AI app configs there and never to the real ones.
 const fakeHome = mkdtempSync(join(tmpdir(), 'basalt-home-'));
+// Claude Console sign-ins are looked up here, never in the real ~/.config/anthropic.
+const fakeAnthropic = join(fakeHome, 'anthropic');
 mkdirSync(join(fakeHome, '.codex'));
 // A stand-in for a local Ollama server with a model that can see pictures.
 const modelRequests = [];
@@ -49,7 +51,7 @@ const launch = (extra) =>
   electron.launch({
     executablePath: createRequire(import.meta.url)('electron'),
     args: [join(root, 'apps/desktop'), '--no-sandbox', `--user-data-dir=${userData}`, ...extra],
-    env: { ...process.env, BASALT_NO_UPDATES: '1', BASALT_CONNECT_HOME: fakeHome, XDG_CONFIG_HOME: join(fakeHome, '.config'), CODEX_HOME: join(fakeHome, '.codex'), BASALT_OLLAMA_URL: fakeModelUrl, BASALT_LMSTUDIO_URL: 'http://127.0.0.1:9' },
+    env: { ...process.env, BASALT_NO_UPDATES: '1', BASALT_CONNECT_HOME: fakeHome, XDG_CONFIG_HOME: join(fakeHome, '.config'), CODEX_HOME: join(fakeHome, '.codex'), ANTHROPIC_CONFIG_DIR: fakeAnthropic, ANTHROPIC_PROFILE: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', BASALT_OLLAMA_URL: fakeModelUrl, BASALT_LMSTUDIO_URL: 'http://127.0.0.1:9' },
   });
 let app = await launch([`--hive=${hive}`]);
 let page = await app.firstWindow();
@@ -198,6 +200,29 @@ await step('settings and assistant setup', async () => {
   await page.locator('.settings-nav button:text("Assistant")').click();
   await page.waitForSelector('.settings-body .bs-settings');
   await shot('10-settings-assistant');
+  // Claude offers a Claude Console sign-in as well as a key; it never signs in for real here.
+  const models = page.locator('section.bs-settings', { hasText: 'Add a provider' });
+  await models.locator('select[aria-label="Provider"]').selectOption('claude');
+  await models.getByRole('button', { name: 'Add', exact: true }).click();
+  const row = page.locator('.bs-setting', { hasText: 'sign in with Claude Console' });
+  await row.waitFor();
+  assert.equal(await row.locator('.copy-block pre').textContent(), 'ant auth login');
+  const claude = page.locator('section.bs-settings', { has: page.locator('h3.bs-settings-title', { hasText: /^Claude$/ }) });
+  assert.ok(await claude.locator('button:has-text("Load models")').isDisabled());
+  await row.scrollIntoViewIfNeeded();
+  await shot('10a-claude-console-sign-in');
+  mkdirSync(join(fakeAnthropic, 'configs'), { recursive: true });
+  mkdirSync(join(fakeAnthropic, 'credentials'), { recursive: true });
+  writeFileSync(join(fakeAnthropic, 'configs', 'default.json'), JSON.stringify({ workspace_id: 'wrkspc_e2e', authentication: { type: 'user_oauth' } }));
+  writeFileSync(join(fakeAnthropic, 'credentials', 'default.json'), JSON.stringify({ type: 'oauth_token', access_token: 'not-a-real-token' }));
+  await row.locator('button:has-text("Check again")').click();
+  const signed = page.locator('.bs-setting', { hasText: 'Claude Console sign-in' });
+  await signed.getByText('Signed in').waitFor({ timeout: 5000 });
+  await signed.getByText(/workspace wrkspc_e2e/).waitFor();
+  await shot('10b-claude-console-signed-in');
+  assert.ok(await claude.locator('button:has-text("Load models")').isEnabled());
+  await claude.locator('.bs-setting', { hasText: 'Remove this provider' }).locator('button').click();
+  await signed.waitFor({ state: 'detached' });
   await page.locator('.settings-nav button:text("AI apps and agents")').click();
   await page.waitForSelector('.copy-block');
   // The launch command arrives from the main process a moment after the page renders.
@@ -461,7 +486,12 @@ await step('HTML page: create, run, and edit the source', async () => {
   await page.locator('.page-bar button:has-text("Preview")').click();
   const frame = page.frameLocator('iframe.page-frame');
   await frame.locator('h1').waitFor();
-  await frame.locator('#hello').click();
+  // The heading can show before the page's script has run, and the preview reloads once the
+  // watcher sees the edit above; either leaves the counter empty. Click again only while it is.
+  for (let i = 0; i < 10 && !(await frame.locator('#out').innerText()); i++) {
+    await frame.locator('#hello').click();
+    await sleep(300);
+  }
   assert.equal(await frame.locator('#out').innerText(), 'Clicked 1 time');
   await shot('22-html-page');
 });

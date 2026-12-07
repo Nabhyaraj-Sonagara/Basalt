@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Kbd, Select, SettingRow, SettingsGroup, Toggle, Icon } from '@basalt/ui';
 import type { HiveSettings } from '@basalt/core/browser';
-import type { AiSettings, ProviderSettings, UpdateStatus } from '../../shared/api';
+import type { AiSettings, ClaudeConsoleStatus, ProviderSettings, UpdateStatus } from '../../shared/api';
 import { SyncSection } from './SyncSettings';
 import { PluginSettings } from './PluginSettings';
 import { AppearanceSettings } from './AppearanceSettings';
@@ -193,7 +193,51 @@ function HotkeysSection() {
   );
 }
 
-function ProviderCard({ p, onChange }: { p: ProviderSettings; onChange: (s: AiSettings) => void }) {
+/**
+ * Claude Console sign-in: the user runs `ant auth login` once in a terminal and the
+ * Anthropic SDK uses it whenever no key is saved. Billed to their Claude Console
+ * (API) account. This is not a claude.ai login; plans are used through Connect.
+ */
+function ClaudeConsoleRow({ status, hasKey, onRefresh }: { status: ClaudeConsoleStatus; hasKey: boolean; onRefresh: () => void }) {
+  const where = [status.profile && status.profile !== 'default' ? `profile “${status.profile}”` : null, status.workspaceId ? `workspace ${status.workspaceId}` : null].filter(Boolean).join(', ');
+  const billing = 'Billed to your Claude Console account. Max, Ultra and Team plans include monthly API credits you can apply there.';
+  if (status.signedIn)
+    return (
+      <SettingRow
+        label="Claude Console sign-in"
+        description={`${hasKey ? 'Found, but the saved API key is used instead. Forget the key to use the sign-in.' : `Claude answers without an API key${where ? ` (${where})` : ''}.`} ${billing}`}
+        badge="Signed in"
+      >
+        <Button size="sm" variant="quiet" onClick={onRefresh}>
+          Check again
+        </Button>
+      </SettingRow>
+    );
+  return (
+    <SettingRow
+      label="Or sign in with Claude Console"
+      description={
+        status.cli
+          ? `No key needed: run this once in a terminal, approve in your browser, then come back. ${billing}`
+          : `No key needed: install Anthropic's ant command-line tool, then run this once in a terminal. ${billing}`
+      }
+    >
+      <span className="hotkey-cell">
+        <CopyBlock text={status.loginCommand} />
+        {status.cli ? null : (
+          <Button size="sm" variant="quiet" onClick={() => void api().app.openExternal(status.docsUrl)}>
+            How to install
+          </Button>
+        )}
+        <Button size="sm" variant="quiet" onClick={onRefresh}>
+          Check again
+        </Button>
+      </span>
+    </SettingRow>
+  );
+}
+
+function ProviderCard({ p, console: consoleStatus, onChange }: { p: ProviderSettings; console?: ClaudeConsoleStatus; onChange: (s: AiSettings) => void }) {
   const [key, setKey] = useState('');
   const [models, setModels] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -230,6 +274,7 @@ function ProviderCard({ p, onChange }: { p: ProviderSettings; onChange: (s: AiSe
           </span>
         </SettingRow>
       ) : null}
+      {p.kind === 'anthropic' && consoleStatus ? <ClaudeConsoleRow status={consoleStatus} hasKey={p.hasKey} onRefresh={() => void api().ai.settings().then(onChange)} /> : null}
       {p.kind === 'openai-compatible' ? (
         <SettingRow label="Endpoint">
           <TextSetting label="Endpoint URL" value={p.baseUrl ?? ''} onSave={(v) => save({ baseUrl: v })} />
@@ -242,7 +287,7 @@ function ProviderCard({ p, onChange }: { p: ProviderSettings; onChange: (s: AiSe
           ) : (
             <TextSetting label="Chat model" value={p.model} onSave={(v) => save({ model: v })} />
           )}
-          <Button size="sm" variant="quiet" disabled={loading || (needsKey && !p.hasKey)} onClick={() => void load()}>
+          <Button size="sm" variant="quiet" disabled={loading || (needsKey && !p.hasKey && !p.signedIn)} onClick={() => void load()}>
             {loading ? 'Loading…' : 'Load models'}
           </Button>
         </span>
@@ -272,6 +317,10 @@ function AssistantSection() {
   useEffect(() => {
     void api().ai.settings().then(setAi);
     void api().ai.presets().then(setPresets);
+    // Pick up a Claude Console sign-in made in a terminal while Settings was open.
+    const refresh = () => void api().ai.settings().then(setAi);
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
   }, []);
   if (!ai) return null;
   const add = () => {
@@ -316,7 +365,7 @@ function AssistantSection() {
         ) : null}
       </SettingsGroup>
       {ai.providers.map((p) => (
-        <ProviderCard key={p.id} p={p} onChange={setAi} />
+        <ProviderCard key={p.id} p={p} console={ai.claudeConsole} onChange={setAi} />
       ))}
       <SettingsGroup title="Semantic search" description="Finds notes by meaning and suggests links. The built-in model runs offline; a provider's embedding model understands meaning better.">
         <SettingRow label="Embeddings from">
