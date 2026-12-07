@@ -33,6 +33,19 @@ export type HiveChange = { type: 'create' | 'modify' | 'delete'; path: string } 
 
 export interface ProviderSettings extends Omit<ProviderConfig, 'apiKey'> {
   hasKey: boolean;
+  /** Claude only: no key saved, but a Claude Console sign-in (`ant auth login`) was found. */
+  signedIn?: boolean;
+}
+
+export interface ClaudeConsoleStatus {
+  signedIn: boolean;
+  profile: string | null;
+  workspaceId: string | null;
+  /** Whether the `ant` command-line tool is installed. */
+  cli: boolean;
+  /** The command the user runs once in a terminal to sign in. */
+  loginCommand: string;
+  docsUrl: string;
 }
 
 export interface AiSettings {
@@ -41,6 +54,7 @@ export interface AiSettings {
   /** Provider id used for embeddings, or 'builtin'. */
   embeddings: string;
   keychain: boolean;
+  claudeConsole: ClaudeConsoleStatus;
 }
 
 export interface ChatStart {

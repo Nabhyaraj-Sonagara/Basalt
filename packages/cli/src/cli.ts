@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import { resolve } from 'node:path';
 import { Hive } from '@basalt/core';
-import { buildSystemPrompt, createProvider, providersFromEnv } from '@basalt/ai';
+import { buildSystemPrompt, claudeConsoleSignIn, createProvider, providersFromEnv } from '@basalt/ai';
 import { runMcp } from './mcp';
 import { newNotePath, resolveNote, semanticIndex } from './notes';
 
@@ -227,14 +227,14 @@ program
 
 program
   .command('ask <question...>')
-  .description('Ask a model about your hive (uses ANTHROPIC_API_KEY, OPENAI_API_KEY, … ; --provider to choose)')
+  .description('Ask a model about your hive (uses ANTHROPIC_API_KEY or an `ant auth login` sign-in, OPENAI_API_KEY, … ; --provider to choose)')
   .option('-p, --provider <id>', 'claude, openai, gemini, openrouter, groq, mistral, custom')
   .option('-m, --model <model>')
   .action(async (q: string[], o: { provider?: string; model?: string }) => {
     const hive = await getHive();
-    const providers = providersFromEnv();
+    const providers = providersFromEnv(process.env, { claudeConsole: (await claudeConsoleSignIn()).signedIn });
     const cfg = o.provider ? providers.find((p) => p.id === o.provider) : providers.find((p) => p.model);
-    if (!cfg) throw new Error('No model configured. Set ANTHROPIC_API_KEY (or OPENAI_API_KEY, GEMINI_API_KEY, BASALT_OPENAI_COMPAT_URL) and try again.');
+    if (!cfg) throw new Error('No model configured. Run `ant auth login` (Claude Console) or set ANTHROPIC_API_KEY (or OPENAI_API_KEY, GEMINI_API_KEY, BASALT_OPENAI_COMPAT_URL), then try again.');
     if (o.model) cfg.model = o.model;
     if (!cfg.model) throw new Error(`Pick a model for ${cfg.label} with --model or BASALT_${cfg.id.toUpperCase()}_MODEL.`);
     const question = q.join(' ');

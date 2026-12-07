@@ -134,7 +134,7 @@ export function Assistant({ notePath }: { notePath: string | null }) {
   }, [msgs]);
 
   if (!settings) return null;
-  const chatProviders = settings.providers.filter((p) => p.model && (p.hasKey || p.kind === 'openai-compatible'));
+  const chatProviders = settings.providers.filter((p) => p.model && (p.hasKey || p.signedIn || p.kind === 'openai-compatible'));
   if (!chatProviders.length) {
     return (
       <EmptyState
