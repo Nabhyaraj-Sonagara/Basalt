@@ -194,21 +194,71 @@ await step('dark Basalt theme', async () => {
   await shot('09-basalt-dark-theme');
 });
 
-await step('settings and assistant setup', async () => {
+await step('settings: AI agent tab, add-provider dialog and Claude Console sign-in', async () => {
   await page.keyboard.press(`${mod}+,`);
   await page.waitForSelector('.settings');
-  await page.locator('.settings-nav button:text("Assistant")').click();
+  await page.locator('.settings-nav button:text("AI agent")').click();
   await page.waitForSelector('.settings-body .bs-settings');
-  await shot('10-settings-assistant');
+  const providers = page.locator('section.bs-settings', { has: page.locator('h3.bs-settings-title', { hasText: /^Providers$/ }) });
+  await providers.locator('.bs-setting', { hasText: 'Sign in with OpenRouter' }).waitFor();
+  await providers.locator('.bs-setting', { hasText: 'Ollama on this computer' }).waitFor();
+  await shot('10-settings-ai-agent');
+  const cards = page.locator('.provider-card');
+  const claudeCards = page.locator('.provider-card[id^="provider-claude"]');
+  const dialog = page.locator('.dialog-provider');
+  const openAdd = async () => {
+    await providers.locator('button:has-text("Add provider…")').click();
+    await dialog.waitFor();
+    await dialog.locator('select[aria-label="Provider"]').selectOption('claude');
+    await dialog.getByRole('button', { name: 'Next' }).click();
+  };
+  // First Claude: straight to the details. Nothing exists until Add.
+  await openAdd();
+  await dialog.getByRole('heading', { name: 'Add Claude' }).waitFor();
+  assert.equal(await cards.count(), 0);
+  assert.ok(await dialog.getByRole('button', { name: 'Add Claude' }).isDisabled(), 'a key (or a Console sign-in) is needed');
+  await dialog.locator('input[aria-label="API key"]').fill('sk-ant-e2e-not-real');
+  await shot('10c-add-provider');
+  await dialog.getByRole('button', { name: 'Add Claude' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await claudeCards.first().waitFor();
+  assert.equal(await claudeCards.count(), 1);
+  const claude = claudeCards.first();
+  await claude.locator('.bs-setting', { hasText: 'API key' }).getByText('Saved. Paste a new key to replace it.').waitFor();
+  // Adding Claude again asks first; Edit existing and Escape create nothing.
+  await openAdd();
+  await dialog.getByText('Create a new instance for Claude?').waitFor();
+  await shot('10d-add-provider-duplicate');
+  await dialog.getByRole('button', { name: 'Edit existing' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal(await claudeCards.count(), 1);
+  await openAdd();
+  await dialog.getByRole('button', { name: 'Create new instance' }).click();
+  assert.equal(await dialog.locator('input[aria-label="Name"]').inputValue(), 'Claude 2');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  assert.ok(await page.locator('.settings').isVisible(), 'Escape closes only the dialog');
+  assert.equal(await claudeCards.count(), 1);
+  // Create new instance makes exactly one more.
+  await openAdd();
+  await dialog.getByRole('button', { name: 'Create new instance' }).click();
+  await dialog.locator('input[aria-label="API key"]').fill('sk-ant-e2e-second');
+  await dialog.getByRole('button', { name: 'Add Claude 2' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await page.locator('.provider-card h3', { hasText: /^Claude 2$/ }).waitFor();
+  assert.equal(await claudeCards.count(), 2);
+  const removeCard = async (card) => {
+    await card.locator('.bs-setting', { hasText: 'Remove this provider' }).locator('button').click();
+    await page.locator('form.dialog').getByRole('button', { name: 'Remove' }).click();
+  };
+  await removeCard(claudeCards.nth(1));
+  await page.waitForFunction(() => document.querySelectorAll('.provider-card[id^="provider-claude"]').length === 1);
   // Claude offers a Claude Console sign-in as well as a key; it never signs in for real here.
-  const models = page.locator('section.bs-settings', { hasText: 'Add a provider' });
-  await models.locator('select[aria-label="Provider"]').selectOption('claude');
-  await models.getByRole('button', { name: 'Add', exact: true }).click();
-  const row = page.locator('.bs-setting', { hasText: 'sign in with Claude Console' });
+  await claude.locator('.bs-setting', { hasText: 'API key' }).locator('button:has-text("Forget")').click();
+  const row = claude.locator('.bs-setting', { hasText: 'sign in with Claude Console' });
   await row.waitFor();
   assert.equal(await row.locator('.copy-block pre').textContent(), 'ant auth login');
-  const claude = page.locator('section.bs-settings', { has: page.locator('h3.bs-settings-title', { hasText: /^Claude$/ }) });
-  assert.ok(await claude.locator('button:has-text("Load models")').isDisabled());
+  await page.waitForFunction(() => [...document.querySelectorAll('.provider-card[id^="provider-claude"] .bs-setting button:disabled')].some((b) => b.textContent?.includes('Load models')));
   await row.scrollIntoViewIfNeeded();
   await shot('10a-claude-console-sign-in');
   mkdirSync(join(fakeAnthropic, 'configs'), { recursive: true });
@@ -216,18 +266,20 @@ await step('settings and assistant setup', async () => {
   writeFileSync(join(fakeAnthropic, 'configs', 'default.json'), JSON.stringify({ workspace_id: 'wrkspc_e2e', authentication: { type: 'user_oauth' } }));
   writeFileSync(join(fakeAnthropic, 'credentials', 'default.json'), JSON.stringify({ type: 'oauth_token', access_token: 'not-a-real-token' }));
   await row.locator('button:has-text("Check again")').click();
-  const signed = page.locator('.bs-setting', { hasText: 'Claude Console sign-in' });
+  const signed = claude.locator('.bs-setting', { hasText: 'Claude Console sign-in' });
   await signed.getByText('Signed in').waitFor({ timeout: 5000 });
   await signed.getByText(/workspace wrkspc_e2e/).waitFor();
   await shot('10b-claude-console-signed-in');
   assert.ok(await claude.locator('button:has-text("Load models")').isEnabled());
-  await claude.locator('.bs-setting', { hasText: 'Remove this provider' }).locator('button').click();
-  await signed.waitFor({ state: 'detached' });
-  await page.locator('.settings-nav button:text("AI apps and agents")').click();
-  await page.waitForSelector('.copy-block');
-  // The launch command arrives from the main process a moment after the page renders.
-  await page.waitForFunction(() => /--mcp/.test(document.querySelector('.copy-block pre')?.textContent ?? ''), null, { timeout: 10000 });
-  await shot('11-settings-agents');
+  await removeCard(claude);
+  await claudeCards.first().waitFor({ state: 'detached' });
+  assert.equal(await cards.count(), 0);
+  // Connect with MCP: one-click apps only, the snippets live in the docs.
+  await page.locator('.settings-nav button:text("Connect with MCP")').click();
+  await page.locator('.bs-setting', { hasText: 'Claude Desktop' }).waitFor();
+  await page.locator('button:has-text("Open the guide")').waitFor();
+  assert.equal(await page.locator('.settings-body .copy-block').count(), 0);
+  await shot('11-settings-connect-mcp');
   await page.keyboard.press('Escape');
 });
 
@@ -341,7 +393,7 @@ await step('customize: bigger icons, an accent colour, toolbar buttons and the h
 
 await step('connect Codex to the hive with one click', async () => {
   await page.keyboard.press(`${mod}+,`);
-  await page.locator('.settings-nav button:text("AI apps and agents")').click();
+  await page.locator('.settings-nav button:text("Connect with MCP")').click();
   const row = page.locator('.bs-setting', { hasText: 'Codex (ChatGPT)' });
   await row.locator('button:has-text("Connect")').click();
   await row.locator('button:has-text("Disconnect")').waitFor({ timeout: 5000 });
@@ -424,7 +476,7 @@ await step('create a mind map from a note', async () => {
 
 await step('illustrate a sketch into a flowchart with a local model', async () => {
   await page.keyboard.press(`${mod}+,`);
-  await page.locator('.settings-nav button:text("Assistant")').click();
+  await page.locator('.settings-nav button:text("AI agent")').click();
   const local = page.locator('.bs-setting', { hasText: 'Ollama' }).first();
   await local.locator('button:has-text("Use")').click();
   await page.getByText('Using llava:13b in Ollama').waitFor({ timeout: 5000 });

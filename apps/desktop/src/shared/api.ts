@@ -54,6 +54,8 @@ export interface AiSettings {
   /** Provider id used for embeddings, or 'builtin'. */
   embeddings: string;
   keychain: boolean;
+  /** Why keys won't survive a restart, when there's no usable keychain. */
+  keychainNote: string | null;
   claudeConsole: ClaudeConsoleStatus;
 }
 
