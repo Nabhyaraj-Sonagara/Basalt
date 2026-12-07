@@ -486,7 +486,12 @@ await step('HTML page: create, run, and edit the source', async () => {
   await page.locator('.page-bar button:has-text("Preview")').click();
   const frame = page.frameLocator('iframe.page-frame');
   await frame.locator('h1').waitFor();
-  await frame.locator('#hello').click();
+  // The heading can show before the page's script has run, and the preview reloads once the
+  // watcher sees the edit above; either leaves the counter empty. Click again only while it is.
+  for (let i = 0; i < 10 && !(await frame.locator('#out').innerText()); i++) {
+    await frame.locator('#hello').click();
+    await sleep(300);
+  }
   assert.equal(await frame.locator('#out').innerText(), 'Clicked 1 time');
   await shot('22-html-page');
 });
