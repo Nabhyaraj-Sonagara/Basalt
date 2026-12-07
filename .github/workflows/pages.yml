@@ -32,8 +32,16 @@ jobs:
           node-version-file: .nvmrc
       - run: node scripts/build-tokens.mjs
       - run: node scripts/build-site.mjs
-      - uses: actions/upload-pages-artifact@v5
+      # deploy-pages@v5 can't list artifacts written by the upload-artifact v7 inside
+      # upload-pages-artifact@v5 ("Found 0 artifact(s)"), so package the site the same way and
+      # upload it with upload-artifact@v4, the format deploy-pages reads.
+      - name: Package the site for Pages
+        run: tar --dereference --hard-dereference --directory site-dist -cvf "$RUNNER_TEMP/artifact.tar" --exclude=.git --exclude=.github .
+      - uses: actions/upload-artifact@v4
         with:
-          path: site-dist
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
       - id: deployment
         uses: actions/deploy-pages@v5
