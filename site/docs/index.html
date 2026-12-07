@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Basalt documentation</title>
+    <meta name="description" content="Everything Basalt does: hives, writing and linking, search, mind maps and pages, the AI agent, Connect with MCP, the CLI, sync, plugins, design and architecture." />
+    <link rel="icon" href="../assets/basalt-app-icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="docs.css" />
+  </head>
+  <body>
+    <header class="top docs-top">
+      <a class="brand" href="../"><img src="../assets/basalt-mark.svg" alt="" width="28" height="28" /> Basalt</a>
+      <nav>
+        <a href="../#download">Download</a>
+        <a href="./" aria-current="page">Docs</a>
+        <a href="https://github.com/Nabhyaraj-Sonagara/Basalt">GitHub</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <aside class="toc">
+        <details open>
+          <summary>On this page</summary>
+          <p class="label">Documentation</p>
+          <ol>
+            <li><a href="#goal">What Basalt is</a></li>
+            <li><a href="#install">Install and update</a></li>
+            <li><a href="#hives">Hives</a></li>
+            <li><a href="#workspace">The workspace</a></li>
+            <li><a href="#writing">Writing and linking</a></li>
+            <li><a href="#finding">Finding and organising</a></li>
+            <li><a href="#visual">Thinking visually</a></li>
+            <li>
+              <a href="#ai-agent">AI agent</a>
+              <ol>
+                <li><a href="#add-provider">Add a provider</a></li>
+                <li><a href="#no-key">Without an API key</a></li>
+                <li><a href="#key-security">How keys are stored</a></li>
+              </ol>
+            </li>
+            <li>
+              <a href="#connect-with-mcp">Connect with MCP</a>
+              <ol>
+                <li><a href="#mcp-tools">What the AI app can do</a></li>
+                <li><a href="#mcp-manual">Other apps and the CLI</a></li>
+              </ol>
+            </li>
+            <li><a href="#cli">CLI reference</a></li>
+            <li><a href="#sync">Sync</a></li>
+            <li><a href="#plugins">Plugins</a></li>
+            <li><a href="#settings">Settings reference</a></li>
+            <li><a href="#hotkeys">Commands and hotkeys</a></li>
+            <li><a href="#design">Design system</a></li>
+            <li><a href="#architecture">Architecture</a></li>
+            <li><a href="#privacy">Privacy and security</a></li>
+            <li><a href="#coming-soon">Coming soon</a></li>
+          </ol>
+        </details>
+      </aside>
+
+      <main class="article">
+        <header>
+          <h1>Basalt documentation</h1>
+          <p class="lede">Every feature, button and setting in Basalt, why it works the way it does, and what's coming next.</p>
+        </header>
+
+        <!-- ───────────────────────────── Goal ───────────────────────────── -->
+        <section id="goal">
+          <h2>What Basalt is</h2>
+          <p>Basalt is a local-first Markdown notes app built so AI can work with your notes too. A <strong>hive</strong> is any folder of Markdown files. Basalt links, searches and maps that folder without locking it in, and the AI model or agent you choose can read and write in it with you.</p>
+          <h3 id="principles">Principles</h3>
+          <ul>
+            <li><strong>Your notes are plain files.</strong> Every note is a <code>.md</code> file you can open in any editor. Mind maps are Markdown, canvases are open JSON Canvas files, and pages are ordinary <code>.html</code>. Uninstall Basalt and nothing is lost.</li>
+            <li><strong>Local first.</strong> Basalt works with no account and no network. Nothing leaves your computer unless you choose a cloud model or turn on sync.</li>
+            <li><strong>Built for AI, on your terms.</strong> Use the AI agent inside Basalt with any provider, or let the AI app you already pay for work in your hive through MCP. Agents can create, edit and rename notes but have no delete tool.</li>
+            <li><strong>Safe by default.</strong> Keys stay in your system keychain, sync is end-to-end encrypted, and plugins and pages run in sandboxes with no internet access.</li>
+            <li><strong>Calm, structured design.</strong> Matte honey on stone, hexagons instead of circles, and plain, friendly words. See <a href="#design">Design system</a>.</li>
+          </ul>
+          <figure>
+            <picture>
+              <source srcset="../screenshots/basalt-dark.png" media="(prefers-color-scheme: dark)" />
+              <img src="../screenshots/live-preview.png" alt="Basalt with a note open in live preview, the file tree on the left and the comb on the right" width="1360" height="860" loading="lazy" />
+            </picture>
+            <figcaption>Basalt in the Comb (light) and Basalt (dark) themes, following your system.</figcaption>
+          </figure>
+        </section>
+
+        <!-- ───────────────────────────── Install ───────────────────────────── -->
+        <section id="install">
+          <h2>Install and update</h2>
+          <p>Download Basalt from the <a href="../#download">download page</a>, or install it from a terminal. Run the same line again to update.</p>
+          <h4>macOS and Linux</h4>
+          <pre><code>curl -fsSL https://raw.githubusercontent.com/Nabhyaraj-Sonagara/Basalt/main/install.sh | sh</code></pre>
+          <h4>Windows (PowerShell)</h4>
+          <pre><code>irm https://raw.githubusercontent.com/Nabhyaraj-Sonagara/Basalt/main/install.ps1 | iex</code></pre>
+          <p>The script picks the right build, checks it against the release's SHA-512 checksum and installs it: <code>Basalt.app</code> in Applications on macOS, the <code>.deb</code> on Debian and Ubuntu, otherwise the AppImage with a <code>basalt</code> command and a menu entry (<code>BASALT_NO_SUDO=1</code> forces the AppImage).</p>
+          <h3 id="first-launch">Opening Basalt the first time</h3>
+          <p>Basalt isn't code-signed yet, so a downloaded installer needs one extra step the first time. Installing from a terminal avoids it.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>System</th><th>What to do</th></tr></thead>
+              <tbody>
+                <tr><td>macOS</td><td>Open Basalt once, then go to <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b>.</td></tr>
+                <tr><td>Windows</td><td>On the SmartScreen prompt, click <b>More info → Run anyway</b>.</td></tr>
+                <tr><td>Linux</td><td>Install the <code>.deb</code> with <code>sudo apt install ./Basalt-*.deb</code>, or run <code>chmod +x Basalt-*.AppImage</code> and open the AppImage.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3 id="updates">Updates</h3>
+          <p><b>Settings → About and updates → Check for updates</b> (or <b>Check for updates</b> in the command palette) looks for a new release. On Windows and Linux, Basalt downloads it in the background and installs it when you restart. On macOS, Basalt tells you a new version is ready and opens the download, because macOS only lets signed apps replace themselves. In-place updates on macOS will arrive once Basalt is signed with a Developer ID.</p>
+        </section>
+
+        <!-- ───────────────────────────── Hives ───────────────────────────── -->
+        <section id="hives">
+          <h2>Hives</h2>
+          <p>A hive is a folder of Markdown notes. Open the one you already have, or start a new one. Basalt opens an existing folder as it is and never rewrites your notes into its own format.</p>
+          <figure>
+            <img src="../screenshots/start-screen.png" alt="Basalt's start screen with buttons to open a folder, create a hive or try the sample hive" width="1360" height="860" loading="lazy" />
+            <figcaption>The start screen.</figcaption>
+          </figure>
+          <ul>
+            <li><b>Open a folder</b> opens any folder as a hive. <b>Create a new hive</b> makes an empty one. <b>Try the sample hive</b> opens a copy of a small tour of Basalt's features.</li>
+            <li><b>Recent hives</b> lists the hives you've opened, so you can switch quickly. <b>Open another folder as a hive</b> and <b>Close this hive</b> are in the command palette.</li>
+            <li>Basalt's own state lives in <code>.basalt/</code> inside the hive: settings, the search index, file recovery snapshots, plugins, <code>agents.md</code> and the hive's look. Your notes stay plain Markdown.</li>
+            <li>Every hive gets a <b>crest</b>, a little group of basalt columns drawn from its name. Give it a colour or an emoji in <b>Settings → Appearance → This hive</b>.</li>
+            <li><b>Open this note in a new window</b> pops a note out into its own window.</li>
+          </ul>
+          <h3 id="links-from-anywhere"><code>basalt://</code> links</h3>
+          <p>Links that start with <code>basalt://</code> open Basalt from any app, such as a calendar, a task manager or a browser bookmark. <b>Copy Basalt link to this note</b> in the command palette makes one for the open note.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Link</th><th>Opens</th></tr></thead>
+              <tbody>
+                <tr><td><code>basalt://open?hive=Notes&amp;file=Plan</code></td><td>The note <i>Plan</i> in the hive <i>Notes</i>.</td></tr>
+                <tr><td><code>basalt://new?hive=Notes&amp;name=Idea</code></td><td>A new note.</td></tr>
+                <tr><td><code>basalt://daily?hive=Notes</code></td><td>Today's daily note.</td></tr>
+                <tr><td><code>basalt://search?hive=Notes&amp;query=tag:%23project</code></td><td>A search.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ───────────────────────────── Workspace ───────────────────────────── -->
+        <section id="workspace">
+          <h2>The workspace</h2>
+          <p>Basalt's window has three columns: the left sidebar, the editor, and the right sidebar. Toggle the sidebars with <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> and <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>.</p>
+          <h4>Left sidebar</h4>
+          <ul>
+            <li>The <b>hive header</b> shows the crest, the hive's name and its note count.</li>
+            <li>The <b>toolbar</b> holds quick buttons such as New note, New folder, Daily note, Comb view and Search. Pick and reorder them in <b>Settings → Appearance → Sidebar toolbar</b>.</li>
+            <li>Tabs: <b>Files</b> (the file tree, with drag-to-move), <b>Search</b>, <b>Tags</b> (nested tags fold) and <b>Bookmarks</b>.</li>
+          </ul>
+          <h4>Editor</h4>
+          <ul>
+            <li><b>Tabs</b> and <b>split panes</b>: <b>Split right</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>\</kbd>) opens a second pane. <b>Go back</b> and <b>Go forward</b> move through your history.</li>
+            <li>Three ways to view a note: <b>Live preview</b> (Markdown syntax shows only around the cursor), <b>Source</b> and <b>Reading view</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>E</kbd>). Set the default in <b>Settings → Editor</b>.</li>
+          </ul>
+          <h4>Right sidebar</h4>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Panel</th><th>What it shows</th></tr></thead>
+              <tbody>
+                <tr><td>Backlinks</td><td>Notes that link here, with the linking line, plus unlinked mentions you can link in one click.</td></tr>
+                <tr><td>Outline</td><td>The note's headings. Click one to jump to it.</td></tr>
+                <tr><td>Properties</td><td>The note's frontmatter as an editable form.</td></tr>
+                <tr><td>Comb</td><td>The local comb: this note in the middle with linked notes in rings around it.</td></tr>
+                <tr><td>Related</td><td>Notes with similar meaning, including ones you haven't linked yet.</td></tr>
+                <tr><td>Assistant</td><td>The <a href="#ai-agent">AI agent</a>.</td></tr>
+                <tr><td>Plugins</td><td>Side panels added by <a href="#plugins">plugins</a>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h4>Status bar</h4>
+          <p>Shows the note's heading and word counts, the current view, the save state and, when sync is on, whether the hive is synced, offline or paused. Choose what it shows in <b>Settings → Appearance → Panels</b>.</p>
+          <figure>
+            <img src="../screenshots/command-palette.png" alt="The command palette listing commands" width="1360" height="860" loading="lazy" />
+            <figcaption>The command palette (<kbd>Ctrl/Cmd</kbd>+<kbd>P</kbd>) runs any command by name.</figcaption>
+          </figure>
+        </section>
+
+        <!-- ───────────────────────────── Writing ───────────────────────────── -->
+        <section id="writing">
+          <h2>Writing and linking</h2>
+          <h3 id="syntax">Markdown</h3>
+          <ul>
+            <li>Links: <code>[[Note]]</code>, <code>[[Note#Heading]]</code>, <code>[[Note#^block]]</code> and <code>[[Note|alias]]</code>. Autocomplete suggests notes, headings, blocks and tags as you type.</li>
+            <li>Embeds: <code>![[Note]]</code>, <code>![[Note#Heading]]</code>, and images, PDFs, audio and video. <code>![[page.html|400]]</code> embeds an HTML page in a 400px-tall frame.</li>
+            <li>Callouts (<code>&gt; [!tip]</code>), tasks (<code>- [ ]</code>), <code>==highlights==</code>, <code>%%comments%%</code>, footnotes, tables, KaTeX math (<code>$…$</code> and <code>$$…$$</code>), Mermaid diagrams and highlighted code.</li>
+            <li>Properties: YAML frontmatter at the top of a note. Edit it as text or in the Properties panel.</li>
+            <li>Hover a link to preview the note it points to.</li>
+          </ul>
+          <h3 id="slash">Slash commands</h3>
+          <p>Type <kbd>/</kbd> at the start of a line to insert headings, tasks, callouts, tables, code and math blocks, links, embeds, templates or today's date. Turn this off in <b>Settings → Editor → Slash commands</b>.</p>
+          <figure>
+            <img src="../screenshots/slash-commands.png" alt="The slash command menu in the editor" width="1360" height="860" loading="lazy" />
+          </figure>
+          <h3 id="restructure">Rename, move, merge and extract</h3>
+          <ul>
+            <li><b>Rename this note</b> (<kbd>F2</kbd>) and <b>Move this note to another folder</b> rewrite every link to it, including links inside canvases. Turn this off in <b>Settings → Files and links → Update links when renaming</b>.</li>
+            <li><b>Merge this note into another note</b> appends it to the note you pick and repoints links.</li>
+            <li><b>Extract selection to a new note</b> moves the selected text into a new note and leaves a link in its place.</li>
+            <li><b>Delete this note</b> asks first. <b>Open file recovery</b> restores earlier versions from the snapshots Basalt keeps while you edit.</li>
+          </ul>
+          <h3 id="daily">Daily notes, templates and unique notes</h3>
+          <ul>
+            <li><b>Open today's daily note</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>) creates it from your daily template if needed.</li>
+            <li><b>Insert template</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>) inserts any note from the templates folder, filling in <code>{{title}}</code>, <code>{{date}}</code> and <code>{{time}}</code>.</li>
+            <li><b>New unique note</b> names a note from a timestamp, for quick capture.</li>
+          </ul>
+          <h3 id="editing-extras">Spellcheck and Vim</h3>
+          <p>Spellcheck underlines misspellings, with suggestions on right-click. Vim key bindings are available for the editor. Both are in <b>Settings → Editor</b>.</p>
+        </section>
+
+        <!-- ───────────────────────────── Finding ───────────────────────────── -->
+        <section id="finding">
+          <h2>Finding and organising</h2>
+          <h3 id="search">Search</h3>
+          <p><b>Search the hive</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>) finds words and supports operators:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Operator</th><th>Finds</th></tr></thead>
+              <tbody>
+                <tr><td><code>file:plan</code></td><td>Notes whose name matches.</td></tr>
+                <tr><td><code>path:Projects/</code></td><td>Notes under a folder.</td></tr>
+                <tr><td><code>tag:#project</code></td><td>Notes with a tag (nested tags included).</td></tr>
+                <tr><td><code>line:(launch date)</code></td><td>Words on the same line.</td></tr>
+                <tr><td><code>section:(launch date)</code></td><td>Words under the same heading.</td></tr>
+                <tr><td><code>task-todo:</code> / <code>task-done:</code></td><td>Open or finished tasks.</td></tr>
+                <tr><td><code>[status:active]</code></td><td>A property with a value.</td></tr>
+                <tr><td><code>[rating:&gt;3]</code></td><td>A property compared with a number or date.</td></tr>
+                <tr><td><code>/regex/</code></td><td>A regular expression.</td></tr>
+                <tr><td><code>OR</code>, <code>-word</code>, <code>"exact phrase"</code></td><td>Either term, exclude a term, match a phrase.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Switch the search box to <b>By meaning</b> to find notes about an idea even when they use different words. <b>Open a note</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>O</kbd>) is the quick switcher, and <b>Open a random note</b> picks one for you.</p>
+          <figure>
+            <img src="../screenshots/search.png" alt="Search results with highlighted matches" width="1360" height="860" loading="lazy" />
+          </figure>
+          <h3 id="meaning">Search by meaning and related notes</h3>
+          <p>Basalt builds a semantic index of your hive. The built-in model runs offline with no download. For better results, switch to a provider's embedding model in <b>Settings → AI agent → Semantic search</b>. The <b>Related</b> panel and <code>basalt related --unlinked</code> suggest notes worth linking.</p>
+          <h3 id="comb">The comb</h3>
+          <p>The comb lays your link graph out on a honeycomb. <b>Open comb view</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>G</kbd>) shows the global comb, clustering the whole hive; the <b>Comb</b> panel shows the local comb around the open note. Click a cell to open its note.</p>
+          <figure>
+            <img src="../screenshots/comb-view.png" alt="The comb view with notes as hexagonal cells" width="1360" height="860" loading="lazy" />
+          </figure>
+          <h3 id="tables">Tables of notes, tags and bookmarks</h3>
+          <ul>
+            <li><b>Open a table of notes</b> shows notes as rows with their properties as columns. Filter with the search language and sort by any property.</li>
+            <li>The <b>Tags</b> tab lists every tag with counts; nested tags (<code>#idea/new</code>) fold under their parent.</li>
+            <li><b>Bookmark this note</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>D</kbd>) pins it to the Bookmarks tab.</li>
+          </ul>
+        </section>
+
+        <!-- ───────────────────────────── Visual ───────────────────────────── -->
+        <section id="visual">
+          <h2>Thinking visually</h2>
+          <h3 id="canvas">Canvas</h3>
+          <p><b>New canvas</b> makes a board where you place notes, text cards, images and links and connect them with arrows. Canvases are saved in the open JSON Canvas format (<code>.canvas</code>).</p>
+          <figure>
+            <img src="../screenshots/canvas.png" alt="A canvas with note cards connected by arrows" width="1360" height="860" loading="lazy" />
+          </figure>
+          <h3 id="mind-maps">Mind maps</h3>
+          <p><b>New mind map</b>, or <b>Create a mind map from this note</b> to turn a note's headings and lists into one. Add a branch with <kbd>Tab</kbd> (child) or <kbd>Enter</kbd> (sibling), rename by typing, fold with <kbd>Space</kbd>, delete with <kbd>Backspace</kbd>, and pan and zoom with the mouse. <b>Switch between map and text</b> shows the Markdown behind it.</p>
+          <p>A mind map is still a Markdown note: <code>view: mindmap</code> in its properties, a <code># Central idea</code> heading and a nested list. Links, search, sync and other apps keep working.</p>
+          <figure>
+            <img src="../screenshots/mind-map.png" alt="A mind map with branches around a central idea" width="1360" height="860" loading="lazy" />
+          </figure>
+          <h3 id="illustrate">Illustrate</h3>
+          <p><b>Illustrate a sketch or photo</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>) turns a drawing, a photo of a whiteboard, or the current note into a flowchart, sequence diagram, chart or mind map. Draw in the dialog, drop or paste a picture, or pick <b>This note</b>, then choose what to make. Diagrams are Mermaid blocks Basalt draws for you, with the original picture saved next to them. <b>Ask the assistant to illustrate this note</b> does the same from the command palette.</p>
+          <p>Illustrate needs a model that can see pictures: Claude, GPT, Gemini, or a local vision model such as LLaVA.</p>
+          <div class="pair">
+            <figure><img src="../screenshots/illustrate.png" alt="The illustrate dialog with a hand-drawn sketch" width="1360" height="860" loading="lazy" /><figcaption>A sketch in the Illustrate dialog…</figcaption></figure>
+            <figure><img src="../screenshots/illustrated-flowchart.png" alt="The resulting flowchart in a note" width="1360" height="860" loading="lazy" /><figcaption>…becomes a flowchart in the note.</figcaption></figure>
+          </div>
+          <h3 id="html-pages">HTML pages</h3>
+          <p><b>New HTML page</b> creates an <code>.html</code> file that opens as a live page. <b>Edit HTML</b> shows the source. Put a page's CSS, scripts, images and fonts next to it and link them by relative path. Embed a page in a note with <code>![[page.html]]</code>.</p>
+          <div class="callout"><p><span class="title">Sandboxed</span>Pages run offline in a sandbox: they can't reach the internet, read your notes, or talk to Basalt.</p></div>
+          <figure>
+            <img src="../screenshots/html-page.png" alt="An HTML page running inside Basalt" width="1360" height="860" loading="lazy" />
+          </figure>
+        </section>
+
+        <!-- ───────────────────────────── AI agent ───────────────────────────── -->
+        <section id="ai-agent">
+          <h2>AI agent</h2>
+          <p>The AI agent is the assistant built into Basalt. Open it with <b>Ask the assistant</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>J</kbd>) or the <b>Assistant</b> panel. It reads the note you're in, your selection and related notes from the hive, answers with links to the notes it used, and can draw mind maps and diagrams. You connect it to a model in <b>Settings → AI agent</b>.</p>
+          <div class="callout tip"><p><span class="title">AI agent or Connect with MCP?</span>Use the <b>AI agent</b> to chat inside Basalt with a model you connect here. Use <a href="#connect-with-mcp">Connect with MCP</a> if you'd rather work in Claude Desktop, Claude Code or Codex with the plan you already pay for.</p></div>
+          <figure>
+            <img src="../screenshots/ai-agent-settings.png" alt="Settings, AI agent tab, showing the agent model, Add provider, OpenRouter and local models" width="1360" height="860" loading="lazy" />
+            <figcaption>Settings → AI agent.</figcaption>
+          </figure>
+          <h3 id="assistant-panel">The assistant panel</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Control</th><th>What it does</th></tr></thead>
+              <tbody>
+                <tr><td>Model</td><td>Picks which connected provider and model answers.</td></tr>
+                <tr><td>This note</td><td>Sends the open note (and your selection) with your question.</td></tr>
+                <tr><td>Search the hive</td><td>Finds relevant notes across the hive and sends them too.</td></tr>
+                <tr><td>Send / Stop</td><td>Asks, or stops an answer that's still streaming.</td></tr>
+                <tr><td>Clear</td><td>Starts a new conversation.</td></tr>
+                <tr><td>Insert into note</td><td>Puts a drafted block into the open note at the cursor.</td></tr>
+                <tr><td>Save as new note</td><td>Saves a drafted block as a new note and opens it.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3 id="agent-settings">Settings → AI agent</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
+              <tbody>
+                <tr><td>Agent model</td><td>The provider the assistant uses by default. Shows <b>Add provider…</b> until one is set up.</td></tr>
+                <tr><td>Prefer the AI app you already pay for?</td><td>Goes to <a href="#connect-with-mcp">Connect with MCP</a>.</td></tr>
+                <tr><td>Add a provider</td><td>Opens the <a href="#add-provider">add-provider dialog</a>.</td></tr>
+                <tr><td>Sign in with OpenRouter</td><td>Connects OpenRouter by approving Basalt in your browser. No key to copy.</td></tr>
+                <tr><td>Ollama / LM Studio on this computer</td><td>Lists local models Basalt finds, with <b>Use</b> to pick one. Nothing leaves your computer.</td></tr>
+                <tr><td>System keychain unavailable</td><td>Appears only when there's no keychain. Keys are then kept until you quit; see <a href="#key-security">How keys are stored</a>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h4>Each provider card</h4>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Row</th><th>What it does</th></tr></thead>
+              <tbody>
+                <tr><td>Name</td><td>How the provider appears in the model picker. Useful when you have two of the same.</td></tr>
+                <tr><td>API key</td><td>Paste a new key and <b>Save</b>, or <b>Forget</b> the saved key. Shows <b>Saved</b> when a key is stored.</td></tr>
+                <tr><td>Or sign in with Claude Console</td><td>Claude only. Use a Claude Console sign-in instead of a key; see below.</td></tr>
+                <tr><td>Endpoint</td><td>OpenAI-compatible providers: the server's URL. Changing it to a different server forgets the saved key, so a key is never sent somewhere new without you entering it again.</td></tr>
+                <tr><td>Chat model</td><td>Type a model name, or <b>Load models</b> to pick from what the provider serves.</td></tr>
+                <tr><td>Effort</td><td>Claude only: how hard Claude thinks before answering. Higher is slower and costs more.</td></tr>
+                <tr><td>Remove this provider</td><td>Removes the provider and deletes its key, after asking.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h4>Semantic search</h4>
+          <p><b>Embeddings from</b> picks the built-in offline model or a provider's embedding model (OpenAI, Gemini, Mistral, Ollama). <b>Embedding model</b> names the model. <b>Rebuild the index</b> re-embeds every note.</p>
+          <h4>Hive conventions</h4>
+          <p><b>.basalt/agents.md</b> → <b>Edit</b> opens a short file that tells the AI agent, and any app you connect with MCP, how your hive is organised: where things go, how notes are named, which tags mean what. Agents read it before writing.</p>
+
+          <h3 id="add-provider">Add a provider</h3>
+          <p><b>Add provider…</b> opens a dialog. Nothing is created until you click <b>Add</b>, so there are no empty cards to fill in.</p>
+          <ol>
+            <li><b>Pick a provider</b>: Claude, OpenAI, Google Gemini, Ollama (local), LM Studio (local), OpenRouter, Groq or Mistral. Providers you already have say <i>(already added)</i>. Click <b>Next</b>.</li>
+            <li>If you already have that provider, Basalt asks <b>Create a new instance for Claude?</b>
+              <ul>
+                <li><b>Edit existing</b> closes the dialog and takes you to the card you have, with its key field ready.</li>
+                <li><b>Create new instance</b> carries on, for example to add a second account. It's named <i>Claude 2</i> unless you change it.</li>
+                <li><b>Cancel</b> or <kbd>Esc</kbd> closes the dialog without changing anything.</li>
+              </ul>
+            </li>
+            <li><b>Enter the details</b>: the API key, the endpoint (OpenAI-compatible providers), the chat model and a name. Then click <b>Add</b>.</li>
+          </ol>
+          <div class="pair">
+            <figure><img src="../screenshots/add-provider.png" alt="The add-provider dialog with an API key field" width="1360" height="860" loading="lazy" /><figcaption>Entering a key.</figcaption></figure>
+            <figure><img src="../screenshots/add-provider-duplicate.png" alt="The dialog asking whether to create a new instance for Claude" width="1360" height="860" loading="lazy" /><figcaption>Adding a provider you already have.</figcaption></figure>
+          </div>
+          <h4>Supported providers</h4>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Provider</th><th>Connects with</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td>Claude</td><td>API key or Claude Console sign-in</td><td>Through Anthropic's SDK. Default model <code>claude-opus-5-5</code>.</td></tr>
+                <tr><td>OpenAI</td><td>API key</td><td>Chat and embeddings.</td></tr>
+                <tr><td>Google Gemini</td><td>API key</td><td>Chat and embeddings.</td></tr>
+                <tr><td>OpenRouter</td><td>Browser sign-in or API key</td><td>One balance for many models.</td></tr>
+                <tr><td>Groq, Mistral</td><td>API key</td><td>OpenAI-compatible.</td></tr>
+                <tr><td>Ollama, LM Studio</td><td>Nothing</td><td>Local models; nothing leaves your computer.</td></tr>
+                <tr><td>Any OpenAI-compatible server</td><td>Endpoint and optional key</td><td>Basalt adds a missing <code>/v1</code> to the endpoint.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="no-key">Without an API key</h3>
+          <ul>
+            <li><b>Sign in with OpenRouter</b>: approve Basalt in your browser, and OpenRouter gives Basalt a key for your account.</li>
+            <li><b>Local models</b>: install <a href="https://ollama.com">Ollama</a> or <a href="https://lmstudio.ai">LM Studio</a>, download a model, and Basalt finds it.</li>
+            <li><b>Claude Console sign-in</b>: add Claude, then run <code>ant auth login</code> once in a terminal with Anthropic's <code>ant</code> command-line tool and click <b>Check again</b>. Basalt finds the sign-in and uses it through Anthropic's SDK; it never reads or stores the token. Usage is billed to your Claude Console (API) account; Max, Ultra and Team plans include monthly API credits you can apply there.</li>
+            <li>To use a Claude or ChatGPT subscription directly, use <a href="#connect-with-mcp">Connect with MCP</a>.</li>
+          </ul>
+
+          <h3 id="key-security">How keys are stored</h3>
+          <ul>
+            <li>Keys are encrypted with your system keychain (macOS Keychain, Windows DPAPI, or the Secret Service / KWallet on Linux) through Electron's <code>safeStorage</code>.</li>
+            <li>They're saved in Basalt's app-data folder, outside your hive, so they never sync and never end up in a note. The settings file is readable only by your user account.</li>
+            <li>The window that shows your notes never sees a key: it only learns whether one is saved. Plugins and HTML pages run in sandboxes with no access to Basalt at all.</li>
+            <li>If there's no keychain, or on Linux the only option is Chromium's fixed-password fallback, Basalt keeps keys in memory only, until you quit, and says so in Settings. Install and unlock GNOME Keyring or KWallet to save them.</li>
+            <li>Changing a provider's endpoint to a different server forgets its key. Removing a provider deletes its key.</li>
+          </ul>
+        </section>
+
+        <!-- ───────────────────────────── MCP ───────────────────────────── -->
+        <section id="connect-with-mcp">
+          <h2>Connect with MCP</h2>
+          <p>Use the AI app you already pay for instead of the built-in agent. Basalt runs as an MCP server in the background, so the app can search, read and write this hive with your own plan. No API key and nothing to paste.</p>
+          <ol>
+            <li>Open <b>Settings → Connect with MCP</b>.</li>
+            <li>Click <b>Connect</b> next to your app: <b>Claude Desktop</b>, <b>Claude Code</b> or <b>Codex (ChatGPT)</b>. Basalt adds itself to that app's configuration for the hive you have open. Apps Basalt can't find say so, with a link to install them.</li>
+            <li>Restart the app. Ask it about your notes.</li>
+          </ol>
+          <p><b>Disconnect</b> removes Basalt from that app again. The app starts Basalt in the background when it needs it (<code>Basalt --mcp</code>), so you don't need Node or anything else installed. ChatGPT's desktop app only connects to online servers, so use Codex, which signs in with your ChatGPT plan.</p>
+          <figure>
+            <img src="../screenshots/connect-with-mcp.png" alt="Settings, Connect with MCP tab, with Connect buttons for Claude Desktop, Claude Code and Codex" width="1360" height="860" loading="lazy" />
+            <figcaption>Settings → Connect with MCP.</figcaption>
+          </figure>
+
+          <h3 id="mcp-tools">What the AI app can do</h3>
+          <p>Basalt gives connected apps these tools. There's no delete tool, and replacing a whole note needs an explicit <code>overwrite: true</code>; Basalt keeps a snapshot of the old version.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tool</th><th>What it does</th></tr></thead>
+              <tbody>
+                <tr><td><code>hive_guide</code></td><td>Returns <code>.basalt/agents.md</code>, the hive's conventions.</td></tr>
+                <tr><td><code>list_notes</code></td><td>Lists notes, optionally under a folder.</td></tr>
+                <tr><td><code>read_note</code></td><td>Reads a note, or one heading or block of it.</td></tr>
+                <tr><td><code>search_notes</code></td><td>Searches with the full search language.</td></tr>
+                <tr><td><code>semantic_search</code></td><td>Finds notes by meaning.</td></tr>
+                <tr><td><code>related_notes</code></td><td>Notes similar to a note; can suggest unlinked ones.</td></tr>
+                <tr><td><code>get_backlinks</code>, <code>get_outgoing_links</code></td><td>Links into and out of a note.</td></tr>
+                <tr><td><code>list_tags</code></td><td>Every tag with counts.</td></tr>
+                <tr><td><code>query_notes</code></td><td>Filters notes and returns their properties as rows.</td></tr>
+                <tr><td><code>create_note</code></td><td>Creates a note, optionally from a template.</td></tr>
+                <tr><td><code>create_mind_map</code></td><td>Creates a mind map note.</td></tr>
+                <tr><td><code>write_note</code></td><td>Replaces a note (needs <code>overwrite: true</code>).</td></tr>
+                <tr><td><code>append_to_note</code></td><td>Adds Markdown to the end of a note.</td></tr>
+                <tr><td><code>set_properties</code></td><td>Sets or removes frontmatter properties.</td></tr>
+                <tr><td><code>rename_note</code></td><td>Renames or moves a note or folder and updates links.</td></tr>
+                <tr><td><code>daily_note</code></td><td>Returns (and creates) a daily note.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="mcp-manual">Other apps and the command line</h3>
+          <p>Any MCP client can use Basalt. Point it at the Basalt app with <code>--mcp</code> and your hive. For most clients, add this to their MCP configuration (replace the paths with yours):</p>
+          <pre><code>{
+  "mcpServers": {
+    "basalt-notes": {
+      "command": "/Applications/Basalt.app/Contents/MacOS/Basalt",
+      "args": ["--mcp", "--hive=/Users/you/Notes"]
+    }
+  }
+}</code></pre>
+          <p>The command is the Basalt app itself:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>System</th><th>Command</th></tr></thead>
+              <tbody>
+                <tr><td>macOS</td><td><code>/Applications/Basalt.app/Contents/MacOS/Basalt</code></td></tr>
+                <tr><td>Windows</td><td><code>%LOCALAPPDATA%\Programs\Basalt\basalt.exe</code> (or where you installed it)</td></tr>
+                <tr><td>Linux</td><td><code>basalt</code>, with <code>--ozone-platform=headless</code> added to the arguments</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>With Claude Code, one line does it:</p>
+          <pre><code>claude mcp add basalt -- /Applications/Basalt.app/Contents/MacOS/Basalt --mcp --hive="/Users/you/Notes"</code></pre>
+          <p>If you build Basalt from source, use the CLI instead: <code>node packages/cli/dist/basalt.mjs mcp -H /path/to/hive</code>. See <a href="#cli">CLI reference</a>.</p>
+        </section>
+
+        <!-- ───────────────────────────── CLI ───────────────────────────── -->
+        <section id="cli">
+          <h2>CLI reference</h2>
+          <p>The <code>basalt</code> CLI works on a hive from scripts and agents. Build it from source with <code>npm run build</code> and run <code>node packages/cli/dist/basalt.mjs</code>. Every command takes <code>-H, --hive &lt;dir&gt;</code> (default: <code>$BASALT_HIVE</code> or the current folder) and <code>--json</code> for machine-readable output.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+              <tbody>
+                <tr><td><code>list [-f folder]</code></td><td>List notes.</td></tr>
+                <tr><td><code>read &lt;note&gt;</code></td><td>Print a note; add <code>#Heading</code> or <code>#^block</code> to print part of it.</td></tr>
+                <tr><td><code>create &lt;note&gt; [-t text] [--template t]</code></td><td>Create a note; content from <code>--text</code> or stdin.</td></tr>
+                <tr><td><code>write &lt;note&gt;</code></td><td>Replace a note with stdin (a snapshot of the old version is kept).</td></tr>
+                <tr><td><code>append &lt;note&gt; [text…]</code></td><td>Append text or stdin.</td></tr>
+                <tr><td><code>search &lt;query…&gt; [-l n]</code></td><td>Full-text search with operators.</td></tr>
+                <tr><td><code>semantic &lt;query…&gt;</code></td><td>Search by meaning.</td></tr>
+                <tr><td><code>related &lt;note&gt; [--unlinked]</code></td><td>Similar notes; <code>--unlinked</code> suggests links.</td></tr>
+                <tr><td><code>backlinks &lt;note&gt;</code>, <code>links &lt;note&gt;</code></td><td>Links into and out of a note.</td></tr>
+                <tr><td><code>tags</code></td><td>Every tag with counts.</td></tr>
+                <tr><td><code>query [-w where] [-s sort] [--desc] [--select a,b]</code></td><td>Notes and their properties as a table.</td></tr>
+                <tr><td><code>props &lt;note&gt; [key=value…]</code></td><td>Show or set properties; <code>key=</code> removes one.</td></tr>
+                <tr><td><code>rename &lt;from&gt; &lt;to&gt;</code></td><td>Rename or move a note or folder and update links.</td></tr>
+                <tr><td><code>daily [-d YYYY-MM-DD]</code></td><td>Open (create) a daily note.</td></tr>
+                <tr><td><code>graph</code></td><td>The link graph as nodes and edges.</td></tr>
+                <tr><td><code>index</code></td><td>Update the semantic index.</td></tr>
+                <tr><td><code>ask &lt;question…&gt; [-p provider] [-m model]</code></td><td>Ask a model about your hive.</td></tr>
+                <tr><td><code>mcp</code></td><td>Run the MCP server on stdio.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h4>Examples</h4>
+          <pre><code>basalt -H ~/Notes search 'tag:#project task-todo:'
+basalt -H ~/Notes query --where '[status:active]' --sort due
+basalt -H ~/Notes props Plan status=done due=2026-12-01
+ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?'</code></pre>
+          <p><code>ask</code> uses whichever provider is available: <code>ANTHROPIC_API_KEY</code> or an <code>ant auth login</code> sign-in (Claude), <code>OPENAI_API_KEY</code>, <code>GEMINI_API_KEY</code>, <code>OPENROUTER_API_KEY</code>, <code>GROQ_API_KEY</code>, <code>MISTRAL_API_KEY</code>, or <code>BASALT_OPENAI_COMPAT_URL</code> for any OpenAI-compatible server. Set <code>BASALT_EMBEDDINGS=&lt;provider id&gt;</code> to use a provider's embedding model for semantic search.</p>
+        </section>
+
+        <!-- ───────────────────────────── Sync ───────────────────────────── -->
+        <section id="sync">
+          <h2>Sync</h2>
+          <p>Basalt Sync keeps a hive the same on all your devices, through a server you run. Notes, file names and hive names are encrypted on your device before they're uploaded, so the server can't read them.</p>
+          <figure>
+            <img src="../screenshots/sync-settings.png" alt="Settings, Sync tab, signed in with a hive syncing" width="1360" height="860" loading="lazy" />
+          </figure>
+          <h3 id="sync-settings">Settings → Sync</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Row</th><th>What it does</th></tr></thead>
+              <tbody>
+                <tr><td>Account</td><td>Enter your server's address, an email and a password to sign up or sign in; sign out.</td></tr>
+                <tr><td>Sync this hive</td><td>Starts a new synced hive from this folder, or joins one you already sync from another device. Joining merges both sides.</td></tr>
+                <tr><td>Pause sync</td><td>Stops syncing for now without disconnecting.</td></tr>
+                <tr><td>Storage</td><td>How much of your account's space you're using.</td></tr>
+                <tr><td>Conflicts</td><td>Notes that changed on two devices at once. Both copies are kept; compare them and delete the one you don't need.</td></tr>
+                <tr><td>Stop syncing this hive</td><td>This computer stops syncing the hive. Your files stay here and in the synced copy.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout warn"><p><span class="title">Your password can't be reset</span>Notes are encrypted with a key that comes from your password, so nobody, including whoever runs the server, can recover it. If you forget it, your notes stay on your devices, but you'll need a new sync account.</p></div>
+          <h3 id="sync-what">What syncs</h3>
+          <p>Sync is for notes: Markdown, mind maps, canvases, HTML pages and Basalt's settings and plugins travel. Images, PDFs and other attachments stay on the device they were added on. Edits to the same note merge automatically.</p>
+          <p>The server enforces limits so a small machine can serve many people: 2 MB per file, 100 MB and 20,000 files per account, and 1 GB of transfer a day, all adjustable by whoever runs the server.</p>
+          <h3 id="sync-crypto">How the encryption works</h3>
+          <ul>
+            <li>Your password goes through scrypt to a master key. From that, Basalt derives a login key (the server stores only a hash of it) and a key-encryption key that never leaves your device.</li>
+            <li>Each synced hive has its own random key, wrapped by your account key. File contents and metadata are encrypted with AES-256-GCM, and paths become keyed hashes, so the server never sees file names or text.</li>
+            <li>Your sync token and account key are stored in your system keychain, with the same rules as API keys.</li>
+          </ul>
+          <h3 id="self-host">Run your own server</h3>
+          <p>The sync server (<code>apps/sync-server</code>) is a small Node service with Postgres, storing encrypted files on disk or S3. It runs on one small cloud machine with Docker, and one command sets it up, including HTTPS and backups. See <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/blob/main/deploy/aws/README.md">deploying sync on AWS</a>.</p>
+        </section>
+
+        <!-- ───────────────────────────── Plugins ───────────────────────────── -->
+        <section id="plugins">
+          <h2>Plugins</h2>
+          <p>Plugins add commands, status-bar text and side panels with a little JavaScript. A plugin is a folder in <code>.basalt/plugins/</code> with a <code>manifest.json</code> and a script.</p>
+          <figure>
+            <img src="../screenshots/plugin-panel.png" alt="A plugin's panel in the right sidebar showing a word goal" width="1360" height="860" loading="lazy" />
+          </figure>
+          <h3 id="plugin-settings">Settings → Plugins</h3>
+          <ul>
+            <li><b>Install from a folder</b> → <b>Choose folder…</b> copies a plugin into the hive.</li>
+            <li><b>Plugins folder</b> → <b>Reload</b> picks up plugins you (or your AI agent) put there yourself.</li>
+            <li>Each plugin has a toggle. Plugins start off, and Basalt shows what a plugin can do and asks before turning it on. If a new version asks for more permissions, Basalt pauses it until you turn it on again.</li>
+          </ul>
+          <h3 id="plugin-sandbox">The sandbox and permissions</h3>
+          <p>Plugins run in sandboxed frames with no internet access and no access to Basalt, the disk or other frames. They load their own files by relative path, and everything else goes through the <code>basalt</code> SDK, which checks each call against the plugin's permissions: <code>read</code> to read notes, <code>write</code> to create and change them. Plugins can't read or write <code>.basalt/</code>.</p>
+          <pre><code>{
+  "id": "word-goal",
+  "name": "Word goal",
+  "version": "1.0.0",
+  "permissions": ["read"],
+  "main": "main.js",
+  "panel": "panel.html"
+}</code></pre>
+          <p>The SDK covers commands (<code>commands.add</code>), toasts and status text (<code>ui.toast</code>, <code>ui.status</code>), note events (<code>on('note-open')</code>), reading (<code>notes.active</code>, <code>list</code>, <code>read</code>, <code>search</code>, <code>open</code>) and writing (<code>notes.create</code>, <code>write</code>, <code>append</code>, <code>editor.insert</code>). The full reference is in <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/blob/main/docs/plugins.md">docs/plugins.md</a>, with a complete <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/tree/main/examples/plugins/word-goal">example plugin</a>.</p>
+        </section>
+
+        <!-- ───────────────────────────── Settings ───────────────────────────── -->
+        <section id="settings">
+          <h2>Settings reference</h2>
+          <p>Open Settings with <kbd>Ctrl/Cmd</kbd>+<kbd>,</kbd> or the gear in the tab strip. Editor, file, daily-note and template settings are saved with the hive in <code>.basalt/settings.json</code>. AI providers and sync belong to the app and are saved outside the hive.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tab</th><th>What's in it</th></tr></thead>
+              <tbody>
+                <tr><td>Editor</td><td>Default view for new tabs (live preview, source or reading), readable line length, spellcheck, Vim key bindings, slash commands.</td></tr>
+                <tr><td>Files and links</td><td>Folder for new notes, folder for attachments, update links when renaming, file recovery snapshot interval.</td></tr>
+                <tr><td>Daily notes and templates</td><td>Daily notes folder, date format and template; templates folder; unique note name format.</td></tr>
+                <tr><td>Appearance</td><td>Theme (Comb, Basalt or follow the system), accent colour, interface and note fonts, text size, line width, density, icon size; sidebar toolbar buttons; which sidebar tabs, panels and status-bar items show; this hive's crest colour or emoji; export, import and reset themes; CSS snippets.</td></tr>
+                <tr><td>Hotkeys</td><td>Every command with its shortcut. Click one and press new keys to rebind it.</td></tr>
+                <tr><td>AI agent</td><td>See <a href="#ai-agent">AI agent</a>.</td></tr>
+                <tr><td>Connect with MCP</td><td>See <a href="#connect-with-mcp">Connect with MCP</a>.</td></tr>
+                <tr><td>Plugins</td><td>See <a href="#plugins">Plugins</a>.</td></tr>
+                <tr><td>Sync</td><td>See <a href="#sync">Sync</a>.</td></tr>
+                <tr><td>About and updates</td><td>Version, Check for updates, Documentation (this page) and the website.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figure>
+            <img src="../screenshots/appearance-settings.png" alt="Settings, Appearance tab, with accent colours and fonts" width="1360" height="860" loading="lazy" />
+          </figure>
+          <h3 id="themes">Themes and snippets</h3>
+          <p><b>Export this look</b> saves your theme, accent, fonts and sizes as a <code>.basalt-theme.json</code> file to share; <b>Import a theme</b> loads one; <b>Reset to Basalt's defaults</b> undoes it all. For anything else, put CSS files in <code>.basalt/snippets/</code>, turn them on under <b>CSS snippets</b>, and use <b>Reload snippets</b> after editing.</p>
+        </section>
+
+        <!-- ───────────────────────────── Hotkeys ───────────────────────────── -->
+        <section id="hotkeys">
+          <h2>Commands and hotkeys</h2>
+          <p>Every action is a command in the palette (<kbd>Ctrl/Cmd</kbd>+<kbd>P</kbd>). These have shortcuts by default; change them in <b>Settings → Hotkeys</b>. On macOS, <kbd>Ctrl/Cmd</kbd> is <kbd>Cmd</kbd>.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Shortcut</th><th>Command</th></tr></thead>
+              <tbody>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>P</kbd></td><td>Open command palette</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>O</kbd></td><td>Open a note (quick switcher)</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>N</kbd></td><td>New note</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd></td><td>New note in a new tab</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></td><td>Open today's daily note</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>Insert template</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td><td>Search the hive</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>G</kbd></td><td>Open comb view</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>E</kbd></td><td>Toggle reading view</td></tr>
+                <tr><td><kbd>F2</kbd></td><td>Rename this note</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>D</kbd></td><td>Bookmark this note</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>W</kbd></td><td>Close tab</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>\</kbd></td><td>Split right</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd></td><td>Go back / Go forward</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> / <kbd>R</kbd></td><td>Toggle left / right sidebar</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>J</kbd></td><td>Ask the assistant</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd></td><td>Illustrate a sketch or photo</td></tr>
+                <tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>,</kbd></td><td>Open settings</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Other commands include New canvas, New HTML page, New mind map, New folder, New unique note, Open a table of notes, Edit in live preview, Edit as source, Show backlinks, Show outline, Show properties, Show related notes, Use the Comb theme, Use the Basalt theme, Switch light and dark theme, Edit hotkeys, AI agent settings, Connect your AI app (MCP), Open file recovery, Open a random note, Check for updates and Show updates.</p>
+        </section>
+
+        <!-- ───────────────────────────── Design ───────────────────────────── -->
+        <section id="design">
+          <h2>Design system</h2>
+          <p>Obsidian and basalt are the same lava. Obsidian cools in an instant into black glass: sharp, glossy, brittle. Basalt cools slowly and splits into orderly hexagonal columns that hold up a coastline. Basalt's design leans on that difference: <strong>matte, not glossy; structured, not shattered; warm, not violet.</strong></p>
+          <div class="cards">
+            <div class="card"><h4>Colour</h4><p>Honey on stone. Two first-class themes: Comb (beeswax light, the default) and Basalt (cooled-stone dark). Honey is a fill; text on it is always dark. Status colours (moss, ember, sky) always come with a word or icon. No purple anywhere.</p></div>
+            <div class="card"><h4>Type</h4><p>Four families, one job each: Bricolage Grotesque for display and headings, Hanken Grotesk for the interface, Literata for the words you write, and JetBrains Mono for code.</p></div>
+            <div class="card"><h4>Shape</h4><p>The hexagon is Basalt's round: avatars, hive crests, tags, the task cell, the toggle and the comb. Rectangles stay crisp, with radii of 2, 4 and 8px. Nothing is fully rounded.</p></div>
+            <div class="card"><h4>Space and motion</h4><p>A 4px grid. Panes divided by 1px lines, not shadows. Motion is unhurried and settles without bouncing, and reduced-motion removes transforms.</p></div>
+            <div class="card"><h4>Voice</h4><p>Plain and warm, in sentence case. Basalt says “you”, never “we”. Errors say what happened and what to do. A hive is never a “vault”.</p></div>
+            <div class="card"><h4>Accessibility</h4><p>Every text colour is checked at 4.5:1 on its grounds in both themes; focus rings and strong lines at 3:1. Everything works from the keyboard.</p></div>
+          </div>
+          <p>The tokens live in <code>design-system/project/tokens.json</code> and generate the CSS used by the app and this site, so both always match. The React components are in <code>packages/ui</code>.</p>
+        </section>
+
+        <!-- ───────────────────────────── Architecture ───────────────────────────── -->
+        <section id="architecture">
+          <h2>Architecture</h2>
+          <p>Basalt is a TypeScript monorepo. The hive engine is a plain library with no UI, so the desktop app, the CLI and the MCP server all share exactly the same behaviour.</p>
+          <div class="arch" role="img" aria-label="Diagram: the desktop app's renderer talks to the main process through a narrow preload bridge. The main process uses the core, ai and sync packages, which work on the hive folder on disk. The CLI and MCP server use the same core and ai packages. Sync talks to the sync server, which only stores encrypted data. Plugins and pages run in sandboxed frames inside the renderer.">
+            <svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg">
+              <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z" /></marker></defs>
+              <!-- Desktop app -->
+              <rect class="box" x="16" y="16" width="300" height="196" rx="8" />
+              <text x="32" y="38">Desktop app (Electron)</text>
+              <rect class="box hot" x="32" y="52" width="268" height="74" rx="4" />
+              <text x="44" y="74">Renderer · React + packages/ui</text>
+              <text class="small" x="44" y="94">sandboxed: no Node, never sees a key</text>
+              <text class="small" x="44" y="112">plugins and pages: sandboxed frames</text>
+              <rect class="box hot" x="32" y="156" width="268" height="44" rx="4" />
+              <text x="44" y="176">Main process</text>
+              <text class="small" x="44" y="192">files, keychain, AI calls, sync, MCP mode</text>
+              <!-- CLI -->
+              <rect class="box" x="16" y="236" width="300" height="72" rx="8" />
+              <text x="32" y="260">packages/cli</text>
+              <text class="small" x="32" y="280">basalt CLI · MCP server (stdio)</text>
+              <text class="small" x="32" y="296">used by Claude Desktop, Claude Code, Codex…</text>
+              <!-- Shared packages -->
+              <rect class="box hot" x="384" y="52" width="160" height="44" rx="4" />
+              <text x="396" y="72">packages/core</text>
+              <text class="small" x="396" y="88">parse, link, search, rename</text>
+              <rect class="box hot" x="384" y="112" width="160" height="44" rx="4" />
+              <text x="396" y="132">packages/ai</text>
+              <text class="small" x="396" y="148">providers, embeddings</text>
+              <rect class="box hot" x="384" y="172" width="160" height="44" rx="4" />
+              <text x="396" y="192">packages/sync</text>
+              <text class="small" x="396" y="208">encryption, sync engine</text>
+              <!-- Hive and server -->
+              <rect class="box stone" x="596" y="52" width="148" height="104" rx="8" />
+              <text class="on-stone" x="610" y="76">Your hive</text>
+              <text class="small on-stone" x="610" y="96">a folder of .md files</text>
+              <text class="small on-stone" x="610" y="112">+ .basalt/ for state</text>
+              <rect class="box" x="596" y="172" width="148" height="56" rx="8" />
+              <text x="610" y="194">Sync server</text>
+              <text class="small" x="610" y="212">stores only ciphertext</text>
+              <!-- Edges -->
+              <path class="edge dash" d="M166 126 V154" marker-end="url(#a)" />
+              <path class="edge" d="M300 178 H360 V74 H384" marker-end="url(#a)" />
+              <path class="edge" d="M360 134 H384" marker-end="url(#a)" />
+              <path class="edge" d="M360 178 V194 H384" marker-end="url(#a)" />
+              <path class="edge" d="M316 272 H368 V96" />
+              <path class="edge" d="M544 74 H596" marker-end="url(#a)" />
+              <path class="edge" d="M544 194 H570 V200 H596" marker-end="url(#a)" />
+              <text class="small" x="176" y="145">preload bridge</text>
+            </svg>
+          </div>
+          <h3 id="packages">Packages</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Path</th><th>What it is</th></tr></thead>
+              <tbody>
+                <tr><td><code>packages/core</code></td><td>The hive engine: Markdown parser, link resolver, rename rewriter, search language, properties, templates, JSON Canvas, comb layout and renderer.</td></tr>
+                <tr><td><code>packages/ai</code></td><td>Model adapters (Claude through Anthropic's SDK; OpenAI, Gemini and OpenAI-compatible over HTTP), embeddings, the semantic index and prompt building.</td></tr>
+                <tr><td><code>packages/cli</code></td><td>The <code>basalt</code> CLI and the MCP server.</td></tr>
+                <tr><td><code>packages/sync</code></td><td>End-to-end encryption, the sync HTTP client and the sync engine.</td></tr>
+                <tr><td><code>packages/ui</code></td><td>The design system as React components, with tokens generated from <code>design-system/</code>.</td></tr>
+                <tr><td><code>apps/desktop</code></td><td>The Electron app: main process, sandboxed preload and React renderer.</td></tr>
+                <tr><td><code>apps/sync-server</code></td><td>The sync server (Node, Postgres, disk or S3) and its Docker image.</td></tr>
+                <tr><td><code>deploy/aws</code></td><td>Setup script, Docker Compose, HTTPS and backups for running sync on EC2.</td></tr>
+                <tr><td><code>site/</code></td><td>This website, published to GitHub Pages.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3 id="choices">Design decisions and why</h3>
+          <ul>
+            <li><strong>Plain files as the source of truth.</strong> Basalt reads and writes the folder directly and keeps only rebuildable state (indexes, snapshots) in <code>.basalt/</code>. Other apps, git and agents can edit the same files, and Basalt picks up changes as they happen.</li>
+            <li><strong>One engine, three front ends.</strong> The app, the CLI and the MCP server all use <code>packages/core</code>, so a rename from an agent updates links exactly like a rename in the app.</li>
+            <li><strong>A narrow, sandboxed renderer.</strong> The window that draws your notes has no Node access. It talks to the main process through a small preload API, and anything sensitive (files, keys, network calls to models) happens in the main process.</li>
+            <li><strong>Agents can't delete.</strong> MCP and CLI tools can create, append, rename and set properties. Replacing a note needs an explicit flag and keeps a snapshot. Deleting is something only you do.</li>
+            <li><strong>Mind maps and diagrams stay Markdown.</strong> A mind map is a note with a list; a diagram is a Mermaid block. Nothing is locked into a Basalt-only format.</li>
+            <li><strong>MCP through the app itself.</strong> <code>Basalt --mcp</code> runs the MCP server from the installed app, so connecting Claude Desktop, Claude Code or Codex needs no Node install and no copied paths.</li>
+            <li><strong>Sync is end-to-end encrypted and notes-only.</strong> The server is a dumb store of ciphertext with small limits, so it's cheap to run and can't read anything. Attachments stay local to keep it small.</li>
+            <li><strong>Offline by default.</strong> The built-in embedding model needs no download or network, so search by meaning works on a plane.</li>
+            <li><strong>Tested end to end.</strong> Unit tests cover the engine, AI adapters and sync; an end-to-end suite drives the real Electron app against a copy of the sample hive, and the screenshots on this page come from it.</li>
+          </ul>
+        </section>
+
+        <!-- ───────────────────────────── Privacy ───────────────────────────── -->
+        <section id="privacy">
+          <h2>Privacy and security</h2>
+          <ul>
+            <li>Basalt has no account, no analytics and no telemetry. It only goes online to check for updates, to call a cloud model you chose, or to sync with your server.</li>
+            <li>When you use a cloud model, the note, selection or search results you include are sent to that provider. Local models (Ollama, LM Studio) keep everything on your computer.</li>
+            <li>API keys and sync credentials are encrypted with your system keychain and kept outside your hive. See <a href="#key-security">How keys are stored</a>.</li>
+            <li>Sync encrypts notes, names and paths on your device; the server never sees them. See <a href="#sync-crypto">How the encryption works</a>.</li>
+            <li>Plugins and HTML pages run sandboxed with no internet and no access to Basalt; plugins ask before reading or changing notes.</li>
+            <li>Connected AI apps can't delete notes, and whole-note replacements keep a snapshot you can restore from <b>Open file recovery</b>.</li>
+          </ul>
+          <p>Found a problem? <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/issues">Open an issue</a>.</p>
+        </section>
+
+        <!-- ───────────────────────────── Coming soon ───────────────────────────── -->
+        <section id="coming-soon">
+          <h2>Coming soon</h2>
+          <div class="cards">
+            <div class="card">
+              <h4>Hosted Basalt Sync <span class="chip">Next</span></h4>
+              <p>Sync without running a server: sign up in Settings → Sync and your hives stay end-to-end encrypted on a server run for you. Self-hosting stays fully supported.</p>
+            </div>
+            <div class="card">
+              <h4>Mobile apps <span class="chip later">Later</span></h4>
+              <p>Basalt for iPhone, iPad and Android: read, write and search your hive on the go, synced with Basalt Sync.</p>
+            </div>
+          </div>
+          <p>Follow progress and release notes on <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/releases">GitHub</a>.</p>
+        </section>
+      </main>
+    </div>
+
+    <footer class="docs-top">
+      <span>Basalt</span>
+      <a href="../">Download</a>
+      <a href="https://github.com/Nabhyaraj-Sonagara/Basalt">Source</a>
+      <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/releases">Release notes</a>
+      <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/issues">Report an issue</a>
+    </footer>
+
+    <script>
+      // Highlight the section you're reading in the table of contents, and fold it on small screens.
+      (() => {
+        const toc = document.querySelector('.toc details');
+        const small = matchMedia('(max-width: 920px)');
+        const fold = () => { toc.open = !small.matches; };
+        fold();
+        small.addEventListener('change', fold);
+        const links = new Map([...document.querySelectorAll('.toc a')].map((a) => [a.getAttribute('href').slice(1), a]));
+        const targets = [...links.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+        const mark = () => {
+          let current = targets[0];
+          for (const t of targets) if (t.getBoundingClientRect().top <= 120) current = t;
+          for (const a of links.values()) a.removeAttribute('aria-current');
+          links.get(current.id)?.setAttribute('aria-current', 'true');
+        };
+        addEventListener('scroll', mark, { passive: true });
+        mark();
+        for (const a of links.values()) a.addEventListener('click', () => { if (small.matches) toc.open = false; });
+      })();
+    </script>
+  </body>
+</html>

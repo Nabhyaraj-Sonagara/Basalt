@@ -2,6 +2,8 @@
 
 Basalt is a local-first Markdown notes app built so AI can work with your notes too. A **hive** is any folder of Markdown files. Basalt links, searches and maps that folder without locking it in, and any AI model or agent you choose can work in it with you.
 
+**[Full documentation](https://nabhyaraj-sonagara.github.io/Basalt/docs/)**: every feature, button and setting, plus the design and architecture.
+
 ![Live preview in the Comb theme](docs/screenshots/live-preview.png)
 
 | Basalt (dark) | Comb view | Canvas |
@@ -44,10 +46,10 @@ Basalt is a local-first Markdown notes app built so AI can work with your notes 
 - Connected agents can draw too: they write Mermaid blocks, call `create_mind_map`, or write `.html` pages.
 
 **Built for AI**
-- **Assistant** that answers using your current note, your selection, or relevant notes from across the hive, and links the notes it used. It works with Claude, OpenAI, Gemini, and any OpenAI-compatible endpoint, including **local models** in Ollama or LM Studio. API keys stay in your system keychain.
-- **Use the AI plan you already pay for**: Settings → AI apps and agents → **Connect** sets your hive up in Claude Desktop, Claude Code or Codex in one click. They start Basalt in the background (`Basalt --mcp`) and work on your notes with your Claude or ChatGPT subscription; no API key, no Node install.
+- **AI agent** (Settings → AI agent): the assistant built into Basalt. It answers using your current note, your selection, or relevant notes from across the hive, and links the notes it used. Connect it to Claude, OpenAI, Gemini, OpenRouter, Groq, Mistral or any OpenAI-compatible endpoint, including **local models** in Ollama or LM Studio. **Add provider…** asks for the key in a dialog, and asks before creating a second instance of a provider you already have. API keys stay in your system keychain.
+- **Connect with MCP** (Settings → Connect with MCP): use the AI plan you already pay for. **Connect** sets your hive up in Claude Desktop, Claude Code or Codex in one click. They start Basalt in the background (`Basalt --mcp`) and work on your notes with your Claude or ChatGPT subscription; no API key, no Node install.
 - **No API key needed for the built-in assistant either**: **Sign in with OpenRouter** (approve Basalt in your browser) or use **Ollama / LM Studio**, which Basalt finds on your computer.
-- **Claude with a Claude Console sign-in instead of a key**: add Claude in Settings → Assistant and run `ant auth login` once in a terminal (Anthropic's [`ant` CLI](https://platform.claude.com/docs/en/manage-claude/authentication#sign-in-with-the-cli)). Basalt finds the sign-in and uses it through Anthropic's SDK; it never reads or stores the token. Usage is billed to your Claude Console (API) account, not a claude.ai plan; Max, Ultra and Team plans include monthly API credits you can apply to that account. To use a claude.ai plan directly, use **Connect** above.
+- **Claude with a Claude Console sign-in instead of a key**: add Claude in Settings → AI agent and run `ant auth login` once in a terminal (Anthropic's [`ant` CLI](https://platform.claude.com/docs/en/manage-claude/authentication#sign-in-with-the-cli)). Basalt finds the sign-in and uses it through Anthropic's SDK; it never reads or stores the token. Usage is billed to your Claude Console (API) account, not a claude.ai plan; Max, Ultra and Team plans include monthly API credits you can apply to that account. To use a claude.ai plan directly, use **Connect** above.
 - **`basalt mcp`**: an MCP server, so Claude Code, Claude Desktop or any other MCP client can search, read, create, append to, set properties on and rename notes. It has no delete tool, and replacing a whole note requires an explicit flag.
 - **`basalt` CLI** with `--json` on every command, for scripts and agents.
 - **`.basalt/agents.md`**: a short conventions file that tells agents and the assistant how your hive is organised.
@@ -166,7 +168,7 @@ ANTHROPIC_API_KEY=… node packages/cli/dist/basalt.mjs -H ~/Notes ask 'What did
 
 `ask` uses whichever provider has a key set: `ANTHROPIC_API_KEY` or a Claude Console sign-in from `ant auth login` (Claude, default model `claude-opus-5-5`), `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`, or `BASALT_OPENAI_COMPAT_URL` for any OpenAI-compatible server. For semantic search with a provider's embedding model, set `BASALT_EMBEDDINGS=<provider id>`.
 
-In the app, **Settings → Agents and CLI** shows these commands already filled in for the hive you have open.
+Other MCP clients and the packaged app's `--mcp` mode are covered in the [documentation](https://nabhyaraj-sonagara.github.io/Basalt/docs/#mcp-manual).
 
 ## Repository layout
 

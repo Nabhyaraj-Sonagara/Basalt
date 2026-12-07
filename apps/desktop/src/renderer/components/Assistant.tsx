@@ -142,12 +142,12 @@ export function Assistant({ notePath }: { notePath: string | null }) {
         icon="highlight"
         title="Connect a model"
         actions={
-          <Button variant="primary" onClick={() => setState({ settingsOpen: 'assistant' })}>
-            Set up the assistant
+          <Button variant="primary" onClick={() => setState({ settingsOpen: 'agent' })}>
+            Set up the AI agent
           </Button>
         }
       >
-        Use Claude, OpenAI, Gemini or a local model through Ollama or LM Studio. Keys stay in your system keychain.
+        Connect the built-in agent to Claude, OpenAI, Gemini, OpenRouter or a local model in Ollama or LM Studio. Or use your own AI app instead: Settings → Connect with MCP.
       </EmptyState>
     );
   }

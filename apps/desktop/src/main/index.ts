@@ -24,6 +24,7 @@ import { checkForUpdates, initUpdater, installUpdate, updateStatus } from './upd
 import { SyncController } from './sync';
 import { startMcpMode } from './mcp-mode';
 import { connectClient, connectStatus, disconnectClient, findExecutable, mcpLaunchCommand } from './connect';
+import { NO_KEYCHAIN_HINT, keychainAvailable, sameEndpoint, writePrivateFile } from './secrets';
 import { detectLocalModels, signInWithOpenRouter } from './openrouter';
 import { PAGE_CSP, PAGE_SCHEME, pageResponse } from './pages';
 import { PLUGIN_CSP, PLUGIN_SCHEME, listPlugins, parseManifest, pluginResponse } from './plugins';
@@ -150,7 +151,8 @@ const aiPath = () => join(app.getPath('userData'), 'ai.json');
 let ai: AiStore = { providers: [], keys: {}, chatProvider: null, embeddings: 'builtin' };
 /** Keys held only in memory when the OS keychain isn't available. */
 const memoryKeys = new Map<string, string>();
-const keychain = () => safeStorage.isEncryptionAvailable();
+/** True only when the OS keychain really protects keys (see secrets.ts for Linux without a keyring). */
+const keychain = () => keychainAvailable(safeStorage);
 
 async function loadAi() {
   try {
@@ -158,10 +160,23 @@ async function loadAi() {
   } catch {
     /* defaults */
   }
+  // Keys saved with Linux's fallback "encryption" (a fixed password) come off the disk: they still
+  // work for this session, and the Settings warning explains how to keep them across restarts.
+  if (!keychain() && Object.keys(ai.keys).length) {
+    for (const [id, enc] of Object.entries(ai.keys)) {
+      try {
+        if (safeStorage.isEncryptionAvailable()) memoryKeys.set(id, safeStorage.decryptString(Buffer.from(enc, 'base64')));
+      } catch {
+        /* unreadable; it has to be entered again */
+      }
+    }
+    ai.keys = {};
+    await saveAi();
+  }
 }
 async function saveAi() {
   await fs.mkdir(app.getPath('userData'), { recursive: true });
-  await fs.writeFile(aiPath(), JSON.stringify(ai, null, 2), { mode: 0o600 });
+  await writePrivateFile(aiPath(), JSON.stringify(ai, null, 2));
 }
 
 function keyFor(id: string): string | undefined {
@@ -193,6 +208,7 @@ async function aiSettings(): Promise<AiSettings> {
     chatProvider: ai.chatProvider,
     embeddings: ai.embeddings,
     keychain: keychain(),
+    keychainNote: keychain() ? null : NO_KEYCHAIN_HINT,
     claudeConsole: { ...consoleSignIn, cli: !!findExecutable('ant'), loginCommand: CLAUDE_CONSOLE_LOGIN, docsUrl: CLAUDE_CONSOLE_DOCS },
   };
 }
@@ -282,9 +298,11 @@ async function saveProvider(p: ProviderSettings, apiKey?: string | null): Promis
   // `http://localhost:1234` means `http://localhost:1234/v1` (LM Studio and friends only answer under /v1).
   if (cfg.kind === 'openai-compatible' && cfg.baseUrl) cfg.baseUrl = openAiBaseUrl(cfg.baseUrl);
   const i = ai.providers.findIndex((x) => x.id === cfg.id);
+  // A saved key is only ever sent to the server it was entered for.
+  const moved = i >= 0 && !sameEndpoint(ai.providers[i].baseUrl, cfg.baseUrl);
   if (i >= 0) ai.providers[i] = cfg;
   else ai.providers.push(cfg);
-  if (apiKey === null) {
+  if (apiKey === null || (moved && !apiKey)) {
     delete ai.keys[cfg.id];
     memoryKeys.delete(cfg.id);
   } else if (apiKey) {

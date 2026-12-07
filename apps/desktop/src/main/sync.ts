@@ -18,6 +18,7 @@ import {
   type SyncEvent,
 } from '@basalt/sync';
 import type { SyncStatus } from '../shared/api';
+import { keychainAvailable, writePrivateFile } from './secrets';
 
 declare const __BASALT_SYNC_URL__: string;
 const DEFAULT_SERVER = typeof __BASALT_SYNC_URL__ === 'string' ? __BASALT_SYNC_URL__ : '';
@@ -33,7 +34,7 @@ interface Stored {
 }
 
 const file = () => join(app.getPath('userData'), 'sync.json');
-const keychain = () => safeStorage.isEncryptionAvailable();
+const keychain = () => keychainAvailable(safeStorage);
 
 export class SyncController {
   private stored: Stored = { server: DEFAULT_SERVER, email: null, token: null, accountKey: null, links: {} };
@@ -55,11 +56,26 @@ export class SyncController {
     } catch {
       /* first run */
     }
+    // A session saved with Linux's fallback "encryption" (a fixed password) moves to memory only.
+    if (!keychain() && (this.stored.token || this.stored.accountKey)) {
+      const read = (enc: string | null) => {
+        try {
+          return enc && safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(Buffer.from(enc, 'base64')) : null;
+        } catch {
+          return null;
+        }
+      };
+      const key = read(this.stored.accountKey);
+      this.memory = { token: read(this.stored.token), accountKey: key ? Buffer.from(key, 'base64') : null };
+      this.stored.token = null;
+      this.stored.accountKey = null;
+      await this.save();
+    }
   }
 
   private async save(): Promise<void> {
     await fs.mkdir(app.getPath('userData'), { recursive: true });
-    await fs.writeFile(file(), JSON.stringify(this.stored, null, 2), { mode: 0o600 });
+    await writePrivateFile(file(), JSON.stringify(this.stored, null, 2));
   }
 
   private secret(kind: 'token' | 'accountKey'): string | null {
