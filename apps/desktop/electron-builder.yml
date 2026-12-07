@@ -28,6 +28,11 @@ publish:
 
 mac:
   category: public.app-category.productivity
+  # Icon Composer bundle (scripts/build-icons.mjs): the honey hexagon and stone column as
+  # Liquid Glass layers on a clear glass squircle, instead of the grey tile macOS 26 puts
+  # around other icons. Compiled with actool, so packaging for macOS needs Xcode 26 or later.
+  # Windows and Linux use build/icon.png, the hexagon alone.
+  icon: build/icon.icon
   target:
     - target: dmg
       arch: [arm64, x64]

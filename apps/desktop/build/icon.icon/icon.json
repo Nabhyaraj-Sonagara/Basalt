@@ -1,0 +1,48 @@
+{
+  "fill": {
+    "solid": "extended-gray:1.00000,0.12000"
+  },
+  "groups": [
+    {
+      "name": "Column",
+      "layers": [
+        {
+          "name": "Column",
+          "image-name": "column.png",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      },
+      "specular": true
+    },
+    {
+      "name": "Hexagon",
+      "layers": [
+        {
+          "name": "Hexagon",
+          "image-name": "hexagon.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.15
+      },
+      "specular": true
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
