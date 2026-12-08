@@ -32,6 +32,95 @@ type Tok =
   | { k: 'op'; v: string }
   | { k: 'prop'; name: string; value?: string };
 
+/** Longest /regex/ source the search accepts. */
+export const MAX_REGEX_LENGTH = 256;
+
+/**
+ * Rejects regexes that can backtrack catastrophically. JavaScript regexes run
+ * synchronously and cannot be interrupted, so a pattern like /(a+)+$/ from a
+ * user or an MCP agent would hang the process. This is a conservative static
+ * check: it refuses backreferences, and any repeated group (`*`, `+`, `{n,}`,
+ * `{n,m}` with m > 1) whose body itself repeats or holds an alternation.
+ */
+export function isSafeRegex(source: string): boolean {
+  if (source.length > MAX_REGEX_LENGTH) return false;
+  // Each open group tracks whether its body repeats or alternates.
+  const stack: { risky: boolean }[] = [{ risky: false }];
+  // What the next quantifier would apply to: a closed group (and how risky its body was) or a single atom.
+  let last: { group: boolean; risky: boolean } | null = null;
+  let i = 0;
+  const quantifierAt = (k: number): { len: number; repeats: boolean } | null => {
+    const ch = source[k];
+    if (ch === '*' || ch === '+') return { len: 1, repeats: true };
+    if (ch === '?') return { len: 1, repeats: false };
+    if (ch === '{') {
+      const m = /^\{(\d+)(,(\d*))?\}/.exec(source.slice(k));
+      if (!m) return null;
+      const max = m[2] == null ? Number(m[1]) : m[3] === '' ? Infinity : Number(m[3]);
+      return { len: m[0].length, repeats: max > 1 };
+    }
+    return null;
+  };
+  while (i < source.length) {
+    const ch = source[i];
+    const q = quantifierAt(i);
+    if (q) {
+      if (last && q.repeats) {
+        if (last.group && last.risky) return false;
+        stack[stack.length - 1].risky = true;
+      }
+      i += q.len;
+      if (source[i] === '?') i++; // lazy modifier
+      last = null;
+      continue;
+    }
+    if (ch === '\\') {
+      const next = source[i + 1] ?? '';
+      if (/[1-9]/.test(next) || (next === 'k' && source[i + 2] === '<')) return false; // backreference
+      i += 2;
+      last = { group: false, risky: false };
+      continue;
+    }
+    if (ch === '[') {
+      let j = i + 1;
+      if (source[j] === '^') j++;
+      if (source[j] === ']') j++;
+      while (j < source.length && source[j] !== ']') j += source[j] === '\\' ? 2 : 1;
+      i = j + 1;
+      last = { group: false, risky: false };
+      continue;
+    }
+    if (ch === '(') {
+      stack.push({ risky: false });
+      i++;
+      if (source[i] === '?') {
+        // Skip the group prefix: (?: (?= (?! (?<= (?<! (?<name>
+        const m = /^\?(?::|=|!|<=|<!|<[A-Za-z_$][\w$]*>)/.exec(source.slice(i));
+        if (m) i += m[0].length;
+      }
+      last = null;
+      continue;
+    }
+    if (ch === ')') {
+      const frame = stack.length > 1 ? stack.pop()! : { risky: false };
+      // A risky body makes the enclosing group risky too, even if this group is not repeated.
+      if (frame.risky) stack[stack.length - 1].risky = true;
+      last = { group: true, risky: frame.risky };
+      i++;
+      continue;
+    }
+    if (ch === '|') {
+      stack[stack.length - 1].risky = true;
+      last = null;
+      i++;
+      continue;
+    }
+    last = { group: false, risky: false };
+    i++;
+  }
+  return true;
+}
+
 function tokenize(q: string): Tok[] {
   const toks: Tok[] = [];
   let i = 0;
@@ -68,8 +157,15 @@ function tokenize(q: string): Tok[] {
       while (j < q.length && q[j] !== '/') j += q[j] === '\\' ? 2 : 1;
       if (j < q.length) {
         const flags = /^[a-z]*/.exec(q.slice(j + 1))?.[0] ?? '';
+        const source = q.slice(i + 1, j);
+        if (!isSafeRegex(source)) {
+          // A pattern that could backtrack catastrophically is searched as literal text instead.
+          toks.push({ k: 'word', v: q.slice(i, j + 1 + flags.length) });
+          i = j + 1 + flags.length;
+          continue;
+        }
         try {
-          toks.push({ k: 'regex', v: new RegExp(q.slice(i + 1, j), flags.includes('i') ? 'i' : '') });
+          toks.push({ k: 'regex', v: new RegExp(source, flags.includes('i') ? 'i' : '') });
           i = j + 1 + flags.length;
           continue;
         } catch {

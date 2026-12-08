@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseNote } from '../src/parse';
-import { search, parseQuery } from '../src/search';
+import { search, parseQuery, isSafeRegex, MAX_REGEX_LENGTH } from '../src/search';
 import { fuzzyFilter } from '../src/fuzzy';
 
 const mk = (path: string, text: string) => ({ path, title: path.replace(/\.md$/, '').split('/').pop()!, text, meta: parseNote(text) });
@@ -50,5 +50,30 @@ describe('fuzzy', () => {
     expect(fuzzyFilter('bl', items, (s) => s).map((h) => h.item)[0]).toBe('Basalt launch');
     expect(fuzzyFilter('ln', items, (s) => s).map((h) => h.item)).toContain('Linking notes');
     expect(fuzzyFilter('zzz', items, (s) => s)).toEqual([]);
+  });
+});
+
+describe('regex safety guard', () => {
+  it('accepts ordinary patterns', () => {
+    for (const p of ['engines?', '^# \\w+', '\\d{4}-\\d{2}-\\d{2}', '[a-z]+ing', '(?:foo)?bar', 'a.*b', '(cat|dog)', '(?<y>\\d+)x', '[(+*]+'])
+      expect(isSafeRegex(p), p).toBe(true);
+  });
+  it('rejects nested repeats, repeated alternation, backreferences and long patterns', () => {
+    for (const p of ['(a+)+$', '(a*)*b', '(\\w+\\s?)*$', '((ab)*c)+', '(a|a)*b', '(?:x|xy)+z', '(a{1,5}){2,}', '(a)\\1', '(?<n>a)\\k<n>', 'a'.repeat(MAX_REGEX_LENGTH + 1)])
+      expect(isSafeRegex(p), p).toBe(false);
+  });
+  it('searches an unsafe pattern as plain text instead of hanging', () => {
+    const evil = [mk('Evil.md', 'a'.repeat(40) + '!')];
+    const start = Date.now();
+    expect(search(evil, '/(a+)+$/')).toEqual([]);
+    expect(search(evil, 'content:/(a|aa)*$/ OR line:(/(a+)+$/)')).toEqual([]);
+    expect(Date.now() - start).toBeLessThan(500);
+    expect(parseQuery('/(a+)+$/')).toEqual({ t: 'term', v: '/(a+)+$/' });
+    // Patterns inside property values go through the same guard.
+    expect(paths('[status:/(a+)+$/]')).toEqual([]);
+  });
+  it('still runs safe regexes', () => {
+    expect(paths('/ship\\s+the/')).toEqual(['Projects/Alpha.md']);
+    expect(paths('/(engine|meeting) idea/')).toEqual(['Projects/Beta.md']);
   });
 });
