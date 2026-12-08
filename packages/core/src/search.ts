@@ -140,7 +140,13 @@ function tokenize(q: string): Tok[] {
       i++;
       continue;
     }
-    if (c === '-' && i + 1 < q.length && !/\s/.test(q[i + 1])) {
+    if (c === '-') {
+      // A lone '-' (followed by whitespace or the end) is an exclusion still
+      // being typed: drop it instead of searching for a literal '-'.
+      if (i + 1 >= q.length || /\s/.test(q[i + 1])) {
+        i++;
+        continue;
+      }
       toks.push({ k: 'neg' });
       i++;
       continue;
@@ -206,24 +212,39 @@ export function parseQuery(q: string): QueryNode {
   let p = 0;
   const peek = () => toks[p];
 
+  /** True when the next token cannot start an operand (end, ')' or OR). */
+  const atBoundary = () => p >= toks.length || peek().k === 'rp' || peek().k === 'or';
+
   function parseOr(): QueryNode {
-    const items = [parseAnd()];
+    // An empty side of OR ("foo OR", "OR foo", "foo OR OR bar") is a term still
+    // being typed, so it is skipped rather than treated as match-all.
+    const items: QueryNode[] = [];
+    const first = parseAnd();
+    if (first) items.push(first);
     while (peek()?.k === 'or') {
       p++;
-      items.push(parseAnd());
+      const next = parseAnd();
+      if (next) items.push(next);
     }
+    if (!items.length) return { t: 'all' };
     return items.length === 1 ? items[0] : { t: 'or', items };
   }
-  function parseAnd(): QueryNode {
+  function parseAnd(): QueryNode | null {
     const items: QueryNode[] = [];
-    while (p < toks.length && peek().k !== 'rp' && peek().k !== 'or') items.push(parseUnary());
-    if (!items.length) return { t: 'all' };
+    while (!atBoundary()) {
+      const n = parseUnary();
+      if (n) items.push(n);
+    }
+    if (!items.length) return null;
     return items.length === 1 ? items[0] : { t: 'and', items };
   }
-  function parseUnary(): QueryNode {
+  function parseUnary(): QueryNode | null {
     if (peek()?.k === 'neg') {
       p++;
-      return { t: 'not', item: parseUnary() };
+      // A '-' with nothing to exclude ("(foo -)", "-OR") is ignored.
+      if (atBoundary()) return null;
+      const item = parseUnary();
+      return item ? { t: 'not', item } : null;
     }
     return parsePrimary();
   }
@@ -242,7 +263,7 @@ export function parseQuery(q: string): QueryNode {
       case 'regex':
         return { t: 'regex', re: tok.v };
       case 'op': {
-        if (p >= toks.length || peek().k === 'rp' || peek().k === 'or') return { t: 'op', op: tok.v, arg: { t: 'all' } };
+        if (atBoundary()) return { t: 'op', op: tok.v, arg: { t: 'all' } };
         return { t: 'op', op: tok.v, arg: parsePrimary() };
       }
       case 'prop': {
@@ -414,6 +435,8 @@ export function search(docs: Iterable<SearchDoc>, query: string, opts: SearchOpt
   const q = query.trim();
   if (!q) return [];
   const ast = parseQuery(q);
+  // Nothing usable left after dropping incomplete terms (e.g. "-" or "OR").
+  if (ast.t === 'all') return [];
   const hl = highlighters(ast);
   const results: SearchResult[] = [];
   for (const doc of docs) {
