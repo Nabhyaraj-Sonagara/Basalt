@@ -4,12 +4,13 @@ import { Hive } from '@basalt/core';
 import { buildSystemPrompt, claudeConsoleSignIn, createProvider, providersFromEnv } from '@basalt/ai';
 import { runMcp } from './mcp';
 import { newNotePath, resolveNote, semanticIndex } from './notes';
+import { version } from '../package.json';
 
 const program = new Command();
 program
   .name('basalt')
   .description('Work with a Basalt hive (a folder of linked Markdown notes) from the terminal or an agent.')
-  .version('0.1.0')
+  .version(version)
   .option('-H, --hive <dir>', 'hive folder (default: $BASALT_HIVE or the current folder)')
   .option('--json', 'print JSON instead of text');
 

@@ -4,8 +4,7 @@ import type { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
 import { CONFIG_DIR, parseMindmap, serializeMindmap, type Hive } from '@basalt/core';
 import { newNotePath, resolveNote, semanticIndex } from './notes';
-
-const VERSION = '0.1.0';
+import { version as VERSION } from '../package.json';
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
 
