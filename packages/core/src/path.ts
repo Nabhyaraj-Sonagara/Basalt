@@ -21,7 +21,7 @@ export const posix = { normalize, join };
 /** Validates a hive-relative path: no absolute paths, no `..` escapes, forward slashes. */
 export function safeRelPath(p: string): string {
   const s = normalize(String(p).replace(/\\/g, '/').replace(/^\/+/, ''));
-  if (!s || s === '.' || s.startsWith('..') || s.split('/').includes('..')) {
+  if (!s || s === '.' || s.split('/').includes('..')) {
     throw new Error(`Path is outside the hive: ${p}`);
   }
   return s;
