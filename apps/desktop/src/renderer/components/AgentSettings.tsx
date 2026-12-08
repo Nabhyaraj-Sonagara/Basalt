@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Icon, Select, SettingRow, SettingsGroup } from '@basalt/ui';
 import type { AiSettings, ClaudeConsoleStatus, LocalModels, ProviderSettings } from '../../shared/api';
 import { api, errorToast } from '../lib/actions';
+import { setAiSettings, usableProviders, useAiSettings } from '../lib/aiSettings';
 import { COMMANDS, formatHotkey, hotkeyFor } from '../lib/commands';
 import { setState, toast, updateToast, dismissToast } from '../lib/store';
 import { ConnectApps } from './ConnectSettings';
@@ -15,8 +16,6 @@ const openDocs = (anchor: string) => void api().app.openExternal(`${DOCS_URL}#${
 
 type Preset = Awaited<ReturnType<typeof window.basalt.ai.presets>>[number];
 
-/** Providers that can answer in the assistant: a model, plus a key, a Claude Console sign-in or a local server. */
-export const usableProviders = (ai: AiSettings) => ai.providers.filter((p) => p.model && (p.hasKey || p.signedIn || p.kind === 'openai-compatible'));
 
 /** Instances made from a preset: "claude", "claude-lx3k2", … */
 const instancesOf = (ai: AiSettings, presetId: string) => ai.providers.filter((p) => p.id === presetId || p.id.startsWith(`${presetId}-`));
@@ -473,7 +472,8 @@ function editConventions() {
 
 /** Settings → AI agent. */
 export function AgentSection() {
-  const [ai, setAi] = useState<AiSettings | null>(null);
+  const ai = useAiSettings();
+  const setAi = setAiSettings;
   const [presets, setPresets] = useState<Preset[]>([]);
   const [adding, setAdding] = useState(false);
   useEffect(() => {

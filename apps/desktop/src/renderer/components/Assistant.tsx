@@ -1,7 +1,8 @@
 import { LabeledToggle } from './LabeledToggle';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, EmptyState, Select, Tag } from '@basalt/ui';
-import type { AiSettings, ChatEvent } from '../../shared/api';
+import type { ChatEvent } from '../../shared/api';
+import { setAiSettings, usableProviders, useAiSettings } from '../lib/aiSettings';
 import { api, createNote, errorToast, openLink, openPath } from '../lib/actions';
 import { renderNoteHtml } from '../lib/render';
 import { getState, noteTitle, setState, toast, useStore } from '../lib/store';
@@ -117,7 +118,7 @@ function AssistantMessage({ m, notePath }: { m: Msg; notePath: string | null }) 
 }
 
 export function Assistant({ notePath }: { notePath: string | null }) {
-  const [settings, setSettings] = useState<AiSettings | null>(null);
+  const settings = useAiSettings();
   const msgs = useMessages();
   const selection = useStore((s) => s.selection);
   const [input, setInput] = useState('');
@@ -127,14 +128,14 @@ export function Assistant({ notePath }: { notePath: string | null }) {
 
   useEffect(() => {
     listen();
-    void api().ai.settings().then(setSettings);
+    void api().ai.settings().then(setAiSettings);
   }, []);
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
   }, [msgs]);
 
   if (!settings) return null;
-  const chatProviders = settings.providers.filter((p) => p.model && (p.hasKey || p.signedIn || p.kind === 'openai-compatible'));
+  const chatProviders = usableProviders(settings);
   if (!chatProviders.length) {
     return (
       <EmptyState
@@ -181,7 +182,7 @@ export function Assistant({ notePath }: { notePath: string | null }) {
           aria-label="Model"
           value={providerId}
           options={chatProviders.map((p) => ({ value: p.id, label: `${p.label} · ${p.model}` }))}
-          onChange={(e) => void api().ai.setChatProvider(e.target.value).then(setSettings)}
+          onChange={(e) => void api().ai.setChatProvider(e.target.value).then(setAiSettings)}
         />
         <Button size="sm" variant="quiet" disabled={!msgs.length || streaming} onClick={() => setMessages([])}>
           Clear
