@@ -18,6 +18,22 @@ describe('search query language', () => {
     expect(paths('engine -meeting')).toEqual(['Projects/Alpha.md']);
     expect(paths('design OR idea')).toEqual(['Projects/Alpha.md', 'Projects/Beta.md']);
   });
+  it('ignores an OR with an empty side while typing', () => {
+    expect(paths('design OR')).toEqual(['Projects/Alpha.md']);
+    expect(paths('OR design')).toEqual(['Projects/Alpha.md']);
+    expect(paths('design OR OR idea')).toEqual(['Projects/Alpha.md', 'Projects/Beta.md']);
+    expect(paths('(design OR) engine')).toEqual(['Projects/Alpha.md']);
+    expect(paths('OR')).toEqual([]);
+  });
+  it('ignores a trailing or lone minus while typing', () => {
+    expect(paths('meeting -')).toEqual(['Journal.md', 'Projects/Beta.md']);
+    expect(paths('meeting - idea')).toEqual(['Projects/Beta.md']);
+    expect(paths('engine (-)')).toEqual(['Journal.md', 'Projects/Alpha.md', 'Projects/Beta.md']);
+    expect(paths('(meeting -)')).toEqual(['Journal.md', 'Projects/Beta.md']);
+    expect(paths('engine -OR idea')).toEqual(['Journal.md', 'Projects/Alpha.md', 'Projects/Beta.md']);
+    expect(paths('-')).toEqual([]);
+    expect(paths('engine -meeting')).toEqual(['Projects/Alpha.md']);
+  });
   it('supports file, path, tag and regex operators', () => {
     expect(paths('file:alpha')).toEqual(['Projects/Alpha.md']);
     expect(paths('path:Projects')).toEqual(['Projects/Alpha.md', 'Projects/Beta.md']);
