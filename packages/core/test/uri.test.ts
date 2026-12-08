@@ -10,9 +10,20 @@ describe('basalt:// links', () => {
   });
 
   it('rejects anything else', () => {
-    for (const bad of ['https://open?file=a', 'basalt://delete?file=a', 'basalt://open', 'basalt://open?hive=x', 'basalt-file://hive/a.md', 'basalt://open?file=a#frag']) {
+    for (const bad of ['https://open?file=a', 'basalt://delete?file=a', 'basalt://open', 'basalt://open?hive=x', 'basalt-file://hive/a.md', 'basalt://open#Heading', 'basalt://search?query=#tag', 'basalt://new?name=a&content=# Title']) {
       expect(parseBasaltUri(bad)).toBeNull();
     }
+  });
+
+  it('keeps a #Heading fragment on open links', () => {
+    expect(parseBasaltUri('basalt://open?hive=Notes&file=Plan#Heading')).toEqual({ action: 'open', hive: 'Notes', file: 'Plan#Heading' });
+    expect(parseBasaltUri('basalt://open?file=Projects%2FPlan.md#Next%20steps')).toEqual({ action: 'open', hive: null, file: 'Projects/Plan.md#Next steps' });
+    expect(parseBasaltUri('basalt://open?file=Plan#^block-1')).toEqual({ action: 'open', hive: null, file: 'Plan#^block-1' });
+    // Same result as the encoded form.
+    expect(parseBasaltUri('basalt://open?file=Plan%23Heading')).toEqual(parseBasaltUri('basalt://open?file=Plan#Heading'));
+    // An empty fragment or a stray % doesn't break the link.
+    expect(parseBasaltUri('basalt://open?file=Plan#')).toEqual({ action: 'open', hive: null, file: 'Plan' });
+    expect(parseBasaltUri('basalt://open?file=Plan#100%')).toEqual({ action: 'open', hive: null, file: 'Plan#100%' });
   });
 
   it('round-trips', () => {
