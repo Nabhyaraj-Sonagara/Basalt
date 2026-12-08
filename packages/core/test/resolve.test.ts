@@ -45,4 +45,18 @@ describe('safeRelPath', () => {
     expect(() => safeRelPath('a/../../x')).toThrow();
     expect(safeRelPath('/abs/x.md')).toBe('abs/x.md');
   });
+
+  it('allows names that merely start with two dots', () => {
+    expect(safeRelPath('..Ideas.md')).toBe('..Ideas.md');
+    expect(safeRelPath('..archive/note.md')).toBe('..archive/note.md');
+    expect(safeRelPath('a/..b/c.md')).toBe('a/..b/c.md');
+    expect(safeRelPath('...md')).toBe('...md');
+  });
+
+  it('still blocks real traversal in every form', () => {
+    for (const p of ['..', '../x', '..\\x', 'a\\..\\..\\x', '/../x', 'a/b/../../../x', '..Ideas/../../x', '.', '', '/']) {
+      expect(() => safeRelPath(p), p).toThrow();
+    }
+    expect(safeRelPath('..archive/../x.md')).toBe('x.md');
+  });
 });
