@@ -1,0 +1,329 @@
+// Flashcards written inside ordinary Markdown notes. Isomorphic: safe in the renderer.
+//
+//   Question :: Answer                 one card
+//   Question ::: Answer                two cards (forward and reverse)
+//   Front lines / ? / back lines       one multi-line card (?? for both directions)
+//   Text with {{c1::cloze::hint}}      one card per cloze number
+//
+// A card's identity is its block id (`^c-x7k2ab`), written at the end of the card when it is
+// first reviewed. Until then it has a provisional id hashed from its note and text.
+import { maskNonContent, splitFrontmatter } from './parse';
+import { dirOf } from './resolve';
+
+export type CardKind = 'basic' | 'reverse' | 'cloze';
+
+export interface CardRecord {
+  /** Stable id (`c-x7k2ab`, `c-x7k2ab/r`, `c-x7k2ab/c2`) or provisional (`h-…`). */
+  id: string;
+  /** Id shared by every card made from the same source (the forward/reverse pair, or all clozes). */
+  key: string;
+  notePath: string;
+  /** 0-based first line of the card's source. */
+  line: number;
+  /** 0-based last line: where the block id is written. */
+  endLine: number;
+  kind: CardKind;
+  /** 0 = forward, 1 = reverse; for cloze cards the cloze number. */
+  ord: number;
+  /** Markdown shown on the question side. */
+  front: string;
+  /** Markdown shown on the answer side. */
+  back: string;
+  /** Deck path, `/`-separated, e.g. `Languages/French`. */
+  deck: string;
+  /** The block id on the card's source, if it has one. */
+  blockId?: string;
+  provisional: boolean;
+}
+
+export interface CardNoteInfo {
+  frontmatter: Record<string, unknown>;
+  tags: string[];
+}
+
+export const DEFAULT_DECK = 'Default';
+
+/** Whether a note's cards count: tagged #cards (or #cards/…), or `cards: true`, or scope 'all'. */
+export function isCardNote(meta: CardNoteInfo, scope: 'tagged' | 'all' = 'tagged'): boolean {
+  if (scope === 'all') return true;
+  const fm = meta.frontmatter.cards;
+  if (fm === true || fm === 'true') return true;
+  return meta.tags.some((t) => t.toLowerCase() === 'cards' || t.toLowerCase().startsWith('cards/'));
+}
+
+/** `deck:` frontmatter if present, else the note's folder, else Default. */
+export function deckOf(notePath: string, frontmatter: Record<string, unknown> = {}): string {
+  const fm = frontmatter.deck;
+  if (typeof fm === 'string' && fm.trim()) return normalizeDeck(fm);
+  return dirOf(notePath) || DEFAULT_DECK;
+}
+
+export function normalizeDeck(deck: string): string {
+  return deck
+    .split(/::|\//)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join('/') || DEFAULT_DECK;
+}
+
+/** Whether `deck` is `parent` or inside it. */
+export function inDeck(deck: string, parent: string): boolean {
+  return !parent || deck === parent || deck.startsWith(`${parent}/`);
+}
+
+/** FNV-1a, base 36. Stable across platforms. */
+export function hashText(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+/** A fresh block id for a card: `c-` and six base-36 characters. */
+export function newCardBlockId(random: () => number = Math.random): string {
+  let s = '';
+  for (let i = 0; i < 6; i++) s += '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(random() * 36)];
+  return `c-${s}`;
+}
+
+/** Card ids for a source: ids that start `c-` are global; other block ids are scoped to the note. */
+export function cardKey(notePath: string, blockId: string | undefined, source: string): { key: string; provisional: boolean } {
+  if (blockId && /^c-[a-z0-9]+$/i.test(blockId)) return { key: blockId, provisional: false };
+  if (blockId) return { key: `${notePath}#^${blockId}`, provisional: false };
+  return { key: `h-${hashText(`${notePath}\n${source}`)}`, provisional: true };
+}
+
+// ---------- cloze ----------
+
+type ClozeNode = string | { nums: number[]; hint?: string; children: ClozeNode[] };
+
+const OPEN = /\{\{c(\d+(?:,\s*\d+)*)::/y;
+
+/** Parses `{{cN::text::hint}}` (nested allowed) into a tree. Unclosed markup stays as text. */
+export function parseCloze(text: string): ClozeNode[] {
+  let i = 0;
+  const parse = (depth: number): { nodes: ClozeNode[]; closed: boolean } => {
+    const nodes: ClozeNode[] = [];
+    let buf = '';
+    const flush = () => {
+      if (buf) nodes.push(buf);
+      buf = '';
+    };
+    while (i < text.length) {
+      OPEN.lastIndex = i;
+      const m = OPEN.exec(text);
+      if (m) {
+        const start = i;
+        i += m[0].length;
+        const inner = parse(depth + 1);
+        if (!inner.closed) {
+          // Not a real cloze: keep the source text.
+          buf += text.slice(start, i);
+          continue;
+        }
+        flush();
+        const nums = m[1].split(',').map((n) => Number(n.trim()));
+        // A hint is the text after the last top-level `::` in the cloze.
+        let hint: string | undefined;
+        const last = inner.nodes[inner.nodes.length - 1];
+        if (typeof last === 'string') {
+          const k = last.lastIndexOf('::');
+          if (k !== -1) {
+            hint = last.slice(k + 2);
+            const rest = last.slice(0, k);
+            inner.nodes.splice(inner.nodes.length - 1, 1, ...(rest ? [rest] : []));
+          }
+        }
+        nodes.push({ nums, hint, children: inner.nodes });
+        continue;
+      }
+      if (depth > 0 && text.startsWith('}}', i)) {
+        i += 2;
+        flush();
+        return { nodes, closed: true };
+      }
+      buf += text[i++];
+    }
+    flush();
+    return { nodes, closed: false };
+  };
+  const out: ClozeNode[] = [];
+  while (i < text.length) {
+    const r = parse(0);
+    out.push(...r.nodes);
+  }
+  return out;
+}
+
+export function clozeNumbers(text: string): number[] {
+  const nums = new Set<number>();
+  const walk = (ns: ClozeNode[]) => {
+    for (const n of ns) {
+      if (typeof n === 'string') continue;
+      n.nums.forEach((x) => nums.add(x));
+      walk(n.children);
+    }
+  };
+  walk(parseCloze(text));
+  return [...nums].filter((n) => n > 0).sort((a, b) => a - b);
+}
+
+export function hasCloze(text: string): boolean {
+  return /\{\{c\d+(?:,\s*\d+)*::/.test(text);
+}
+
+/**
+ * Markdown for one side of cloze card `n`: the active cloze becomes `[…]` (or `[hint]`) on
+ * the front and is highlighted on the back; other clozes show their text.
+ */
+export function renderCloze(text: string, n: number, side: 'front' | 'back'): string {
+  const render = (ns: ClozeNode[]): string =>
+    ns
+      .map((node) => {
+        if (typeof node === 'string') return node;
+        const active = node.nums.includes(n);
+        if (!active) return render(node.children);
+        if (side === 'front') return `<span class="cloze">[${node.hint ? node.hint : '…'}]</span>`;
+        return `<span class="cloze">${render(node.children)}</span>`;
+      })
+      .join('');
+  return render(parseCloze(text));
+}
+
+/** The text with all cloze markup removed (every cloze revealed). */
+export function stripCloze(text: string): string {
+  const render = (ns: ClozeNode[]): string => ns.map((node) => (typeof node === 'string' ? node : render(node.children))).join('');
+  return render(parseCloze(text));
+}
+
+// ---------- parsing ----------
+
+const BLOCK_ID = /[ \t]\^([A-Za-z0-9-]+)[ \t]*$/;
+const LIST_PREFIX = /^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+(?:\[.\][ \t]+)?|>[ \t]?)/;
+
+function stripBlockId(line: string): { text: string; id?: string } {
+  const m = BLOCK_ID.exec(line);
+  return m ? { text: line.slice(0, m.index), id: m[1] } : { text: line };
+}
+
+/** Position of a `::`/`:::` separator in a masked line, ignoring [[links]], {{clozes}} and `://`. */
+function findSeparator(masked: string): { at: number; len: 2 | 3 } | null {
+  let depthLink = 0;
+  let depthCloze = 0;
+  for (let i = 0; i < masked.length; i++) {
+    if (masked.startsWith('[[', i)) {
+      depthLink++;
+      i++;
+      continue;
+    }
+    if (depthLink && masked.startsWith(']]', i)) {
+      depthLink--;
+      i++;
+      continue;
+    }
+    if (masked.startsWith('{{', i)) {
+      depthCloze++;
+      i++;
+      continue;
+    }
+    if (depthCloze && masked.startsWith('}}', i)) {
+      depthCloze--;
+      i++;
+      continue;
+    }
+    if (depthLink || depthCloze) continue;
+    if (masked[i] === ':' && masked[i + 1] === ':' && masked[i - 1] !== ':') {
+      const len = masked[i + 2] === ':' ? 3 : 2;
+      const after = masked[i + len];
+      if (after === ':' || after === '/') return null;
+      // Needs a space on at least one side, so `std::vector` or `a:::b` aren't cards.
+      if (!/\s/.test(masked[i - 1] ?? ' ') && !/\s/.test(after ?? ' ')) continue;
+      return { at: i, len };
+    }
+  }
+  return null;
+}
+
+/**
+ * Finds the cards in a note. Code blocks, comments and math blocks are skipped.
+ * Pass `deck` to override the deck (otherwise it comes from the note's frontmatter or folder).
+ */
+export function parseCards(text: string, notePath: string, opts: { deck?: string } = {}): CardRecord[] {
+  const fm = splitFrontmatter(text);
+  const deck = opts.deck ?? deckOf(notePath, fm.frontmatter ?? {});
+  const masked = maskNonContent(text, fm.bodyStart).split('\n');
+  const lines = text.split('\n');
+  const cards: CardRecord[] = [];
+  const seen = new Map<string, number>();
+  const blank = (i: number) => !masked[i] || !masked[i].trim();
+
+  const add = (start: number, end: number, source: string, blockId: string | undefined, make: (key: string) => Omit<CardRecord, 'key' | 'notePath' | 'line' | 'endLine' | 'deck' | 'blockId' | 'provisional'>[]) => {
+    let { key, provisional } = cardKey(notePath, blockId, source);
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    if (n > 1) key = `${key}-${n}`;
+    for (const c of make(key)) cards.push({ ...c, key, notePath, line: start, endLine: end, deck, blockId, provisional });
+  };
+
+  const used = new Set<number>();
+  // Multi-line cards: a paragraph, a line with only ? or ??, then the answer up to a blank line.
+  for (let i = 0; i < lines.length; i++) {
+    const sep = masked[i]?.trim();
+    if (sep !== '?' && sep !== '??') continue;
+    let s = i;
+    while (s > 0 && !blank(s - 1) && !used.has(s - 1) && !/^#{1,6}\s/.test(masked[s - 1])) s--;
+    let e = i;
+    while (e + 1 < lines.length && !blank(e + 1)) e++;
+    if (s === i || e === i) continue;
+    const last = stripBlockId(lines[e]);
+    const front = lines.slice(s, i).join('\n').trim();
+    const back = [...lines.slice(i + 1, e), last.text].join('\n').trim();
+    if (!front || !back) continue;
+    for (let k = s; k <= e; k++) used.add(k);
+    const reverse = sep === '??';
+    add(s, e, `${front}\n?\n${back}`, last.id, (key) => [
+      { id: key, kind: 'basic', ord: 0, front, back },
+      ...(reverse ? [{ id: `${key}/r`, kind: 'reverse' as const, ord: 1, front: back, back: front }] : []),
+    ]);
+  }
+
+  // Single-line cards and cloze lines.
+  for (let i = 0; i < lines.length; i++) {
+    if (used.has(i) || blank(i)) continue;
+    const { text: raw, id } = stripBlockId(lines[i]);
+    const mline = masked[i].slice(0, raw.length);
+    const prefix = LIST_PREFIX.exec(raw)?.[0].length ?? 0;
+    if (/^#{1,6}\s/.test(raw)) continue;
+    const body = raw.slice(prefix);
+    if (hasCloze(mline)) {
+      const nums = clozeNumbers(body);
+      if (!nums.length) continue;
+      add(i, i, body, id, (key) =>
+        nums.map((n) => ({ id: `${key}/c${n}`, kind: 'cloze' as const, ord: n, front: renderCloze(body, n, 'front'), back: renderCloze(body, n, 'back') })),
+      );
+      continue;
+    }
+    const sep = findSeparator(mline.slice(prefix));
+    if (!sep) continue;
+    const front = body.slice(0, sep.at).trim();
+    const back = body.slice(sep.at + sep.len).trim();
+    if (!front || !back) continue;
+    add(i, i, body, id, (key) => [
+      { id: key, kind: 'basic', ord: 0, front, back },
+      ...(sep.len === 3 ? [{ id: `${key}/r`, kind: 'reverse' as const, ord: 1, front: back, back: front }] : []),
+    ]);
+  }
+  return cards.sort((a, b) => a.line - b.line || a.ord - b.ord);
+}
+
+/** Adds ` ^id` to the end of line `line` (0-based) of `text`. */
+export function writeBlockId(text: string, line: number, id: string): string {
+  const lines = text.split('\n');
+  if (line < 0 || line >= lines.length) return text;
+  const cr = lines[line].endsWith('\r');
+  const body = lines[line].replace(/\r$/, '').replace(/[ \t]+$/, '');
+  lines[line] = `${body} ^${id}${cr ? '\r' : ''}`;
+  return lines.join('\n');
+}

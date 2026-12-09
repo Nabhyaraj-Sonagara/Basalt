@@ -1,5 +1,5 @@
 // The contract between the Electron main process and the renderer.
-import type { Backlink, FileEntry, Graph, HiveSettings, SearchResult, TreeNode, UnlinkedMention, QueryRow, NoteQuery, PropertyInfo } from '@basalt/core/browser';
+import type { Backlink, FileEntry, Graph, HiveSettings, SearchResult, TreeNode, UnlinkedMention, QueryRow, NoteQuery, PropertyInfo, DeckNode, ReviewRating, StudyStep } from '@basalt/core/browser';
 import type { ProviderConfig, ChatMessage, SemanticHit, ProviderKind, ChatImage, IllustrationKind } from '@basalt/ai/types-only';
 export type { ChatImage, IllustrationKind };
 
@@ -258,6 +258,22 @@ export interface BasaltApi {
     remove(id: ConnectClientId): Promise<void>;
     /** The command other MCP clients can use to start Basalt for the open hive. */
     launchCommand(): Promise<{ command: string; args: string[] }>;
+  };
+  review: {
+    /** The deck tree with New / Learn / Due counts for today. */
+    decks(): Promise<DeckNode[]>;
+    /** The next card to study in a deck (`''` for every deck). `skip` leaves cards out for now. */
+    next(deck: string, skip?: string[]): Promise<StudyStep>;
+    /** Records an answer and resolves with the card's (now stable) id. */
+    answer(id: string, rating: ReviewRating, ms?: number): Promise<string>;
+    /** Undoes the last answer or action; resolves with the card it applied to. */
+    undo(): Promise<string | null>;
+    /** Hides a card until tomorrow. */
+    bury(id: string): Promise<void>;
+    /** Hides a card until it is unsuspended. */
+    suspend(id: string): Promise<void>;
+    /** Cards, decks or history changed (an edit, an answer, or a sync from another device). */
+    onChange(cb: () => void): () => void;
   };
   ai: {
     presets(): Promise<{ id: string; kind: ProviderKind; label: string; baseUrl?: string; model: string; embeddingModel?: string; needsKey: boolean; local?: boolean }[]>;

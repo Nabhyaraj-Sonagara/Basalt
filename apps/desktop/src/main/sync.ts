@@ -46,8 +46,14 @@ export class SyncController {
   private stopFns: (() => void)[] = [];
   private debounce: NodeJS.Timeout | null = null;
   private cycleSkipped: string[] = [];
+  /** `.basalt/` files downloaded this cycle (the hive watcher doesn't see them). */
+  private cycleConfig: string[] = [];
 
-  constructor(private readonly notify: (s: SyncStatus) => void) {}
+  constructor(
+    private readonly notify: (s: SyncStatus) => void,
+    /** Called after a cycle that downloaded `.basalt/` files, e.g. another device's review log. */
+    private readonly onConfigDownloaded: (paths: string[]) => void = () => {},
+  ) {}
 
   async load(): Promise<void> {
     try {
@@ -285,13 +291,19 @@ export class SyncController {
       onEvent: (e: SyncEvent) => {
         if (e.type === 'conflict') this.update({ conflicts: [...this.status.conflicts, e.copy] });
         if (e.type === 'skipped' && !this.cycleSkipped.includes(e.path)) this.cycleSkipped.push(e.path);
+        if (e.type === 'downloaded' && e.path.startsWith('.basalt/')) this.cycleConfig.push(e.path);
       },
     });
     this.engine = engine;
 
     const onChange = () => this.schedule(2000);
     hive.on('change', onChange);
-    this.stopFns.push(() => hive.off('change', onChange));
+    // Appends to .basalt/ logs (flashcard reviews) aren't hive changes, but they still sync.
+    hive.on('config', onChange);
+    this.stopFns.push(() => {
+      hive.off('change', onChange);
+      hive.off('config', onChange);
+    });
     const poll = setInterval(() => this.schedule(0), 60_000);
     this.stopFns.push(() => clearInterval(poll));
 
@@ -327,8 +339,10 @@ export class SyncController {
     if (!engine) return this.getStatus();
     this.update({ state: 'syncing' });
     this.cycleSkipped = [];
+    this.cycleConfig = [];
     try {
       await engine.run();
+      if (this.cycleConfig.length) this.onConfigDownloaded([...this.cycleConfig]);
       if (this.engine === engine) this.update({ state: 'idle', lastSync: Date.now(), error: null, skipped: [...this.cycleSkipped] });
     } catch (err) {
       if (this.engine === engine) this.fail(err);

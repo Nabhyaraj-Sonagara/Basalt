@@ -1,7 +1,7 @@
 // End-to-end check of the built desktop app on a copy of the sample hive.
 // Usage: xvfb-run -a node apps/desktop/e2e/run.mjs [screenshot-dir]
 import { createRequire } from 'node:module';
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
@@ -684,6 +684,70 @@ await step('plugins: turning one off removes its commands', async () => {
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.plugin-status[data-plugin="e2e-probe"]').count(), 0);
   assert.equal(JSON.parse(read('.basalt/plugins.json')).enabled['e2e-probe'], undefined);
+});
+
+await step('flashcards: study a deck, the card gets an id, the review is logged, undo works', async () => {
+  await clearToasts();
+  writeFileSync(join(hive, 'Spaced.md'), '---\ndeck: Geography\n---\n#cards\n\nThe capital of France :: Paris\nBonjour ::: Hello\n\n{{c1::Basalt}} is a volcanic rock.\n');
+  await sleep(800);
+  await palette('Study flashcards');
+  const row = page.locator('.deck-row', { hasText: 'Geography' });
+  await row.waitFor();
+  assert.equal((await row.locator('.count-new').textContent()).trim(), '4');
+  await row.click();
+  await shot('26-flashcards-decks');
+  await page.locator('.deck-overview button', { hasText: 'Study Geography' }).click();
+  await page.waitForSelector('.study-card');
+  assert.ok((await page.locator('.review-counts').textContent()).includes('4 new'));
+  assert.equal(await page.locator('.answer-buttons').count(), 0, 'the answer stays hidden until asked');
+  await page.keyboard.press('Space');
+  await page.waitForSelector('.answer-buttons');
+  await shot('27-flashcards-answer');
+  const front = await page.locator('.card-front').textContent();
+  await page.keyboard.press('3');
+  await page.waitForFunction(() => document.querySelector('.review-counts')?.textContent?.includes('3 new'));
+  assert.match(read('Spaced.md'), /\^c-[a-z0-9]{6}$/m, 'the first review writes a block id into the note');
+  const logs = join(hive, '.basalt/review/log');
+  const devices = readdirSync(logs);
+  assert.equal(devices.length, 1);
+  const files = readdirSync(join(logs, devices[0]));
+  assert.match(files[0], /^\d{4}-\d{2}\.jsonl$/);
+  assert.equal(readFileSync(join(logs, devices[0], files[0]), 'utf8').trim().split('\n').length, 1);
+  await page.keyboard.press('u');
+  await page.waitForFunction(() => document.querySelector('.review-counts')?.textContent?.includes('4 new'));
+  assert.equal(await page.locator('.card-front').textContent(), front, 'undo brings the same card back');
+  // Answer, then wait for the next card (the answer buttons go away) before revealing it.
+  const answerWith = async (key) => {
+    await page.keyboard.press('Space');
+    await page.waitForSelector('.answer-buttons');
+    await page.keyboard.press(key);
+    await page.waitForFunction(() => !document.querySelector('.answer-buttons'));
+  };
+  // Again first (it comes back while learning), then Easy until the deck is done.
+  await answerWith('1');
+  for (let i = 0; i < 12; i++) {
+    await page.waitForSelector('.study-card, .study-done');
+    if (await page.locator('.study-done').count()) break;
+    await answerWith('4');
+  }
+  await page.locator('.study-done').waitFor();
+  await shot('28-flashcards-done');
+  const lines = readFileSync(join(logs, devices[0], files[0]), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.ok(lines.some((l) => l.k === 'undo'));
+  assert.ok(lines.filter((l) => l.k === 'review').length >= 6);
+  // The earlier steps leave the dark theme on; show the deck list in the other theme too.
+  const theme = await page.evaluate(() => document.documentElement.dataset.theme);
+  await page.keyboard.press(`${mod}+P`);
+  await page.keyboard.type('switch light and dark');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction((t) => document.documentElement.dataset.theme !== t, theme);
+  await page.locator('.study-head button', { hasText: 'Decks' }).click();
+  await row.click();
+  await sleep(300);
+  await shot('29-flashcards-other-theme');
+  await page.keyboard.press(`${mod}+P`);
+  await page.keyboard.type('switch light and dark');
+  await page.keyboard.press('Enter');
 });
 
 await step('no renderer errors', async () => {

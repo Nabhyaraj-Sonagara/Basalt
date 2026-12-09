@@ -101,6 +101,14 @@ export class Hive extends EventEmitter {
     await atomicWrite(file, JSON.stringify(data, null, 2));
   }
 
+  /** Appends to a file in `.basalt/` (creating it and its folders). Used for append-only logs. */
+  async appendConfigText(name: string, text: string): Promise<void> {
+    const file = join(this.root, CONFIG_DIR, safeRelPath(name));
+    await fs.mkdir(dirname(file), { recursive: true });
+    await fs.appendFile(file, text, 'utf8');
+    this.emit('config', name);
+  }
+
   async readConfigText(name: string): Promise<string | null> {
     try {
       return await fs.readFile(join(this.root, CONFIG_DIR, safeRelPath(name)), 'utf8');

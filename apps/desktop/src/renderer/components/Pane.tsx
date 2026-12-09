@@ -4,6 +4,7 @@ import { NoteView } from './NoteView';
 import { CanvasView } from './CanvasView';
 import { PageView } from './PageView';
 import { GlobalComb } from './CombView';
+import { ReviewView } from './ReviewView';
 import { api, closeTab, newNote, openPath, scheduleWorkspaceSave } from '../lib/actions';
 import { formatHotkey } from '../lib/commands';
 import { getState, noteTitle, setState, updateTab, useStore, type PaneState, type Tab } from '../lib/store';
@@ -12,6 +13,7 @@ import type { QueryRow } from '@basalt/core/browser';
 function tabTitle(t: Tab): string {
   if (t.kind === 'comb') return 'Comb';
   if (t.kind === 'table') return 'Table';
+  if (t.kind === 'review') return 'Flashcards';
   if (t.kind === 'empty') return 'New tab';
   return noteTitle(t.path);
 }
@@ -138,6 +140,8 @@ function View({ tab, paneId, isActive }: { tab: Tab; paneId: string; isActive: b
       return <GlobalComb />;
     case 'table':
       return <TableView tab={tab} paneId={paneId} />;
+    case 'review':
+      return <ReviewView isActive={isActive} />;
     case 'image':
     case 'pdf':
     case 'file':

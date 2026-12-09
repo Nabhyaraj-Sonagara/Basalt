@@ -2,7 +2,7 @@ import { useRef, useSyncExternalStore } from 'react';
 import { LinkResolver, extOf, isNote } from '@basalt/core/browser';
 import type { HiveSnapshot, NoteSummary, PluginInfo, PluginPermission } from '../../shared/api';
 
-export type ViewKind = 'note' | 'page' | 'canvas' | 'comb' | 'image' | 'pdf' | 'file' | 'empty' | 'search' | 'table';
+export type ViewKind = 'note' | 'page' | 'canvas' | 'comb' | 'image' | 'pdf' | 'file' | 'empty' | 'search' | 'table' | 'review';
 export type EditMode = 'live' | 'source' | 'reading';
 
 export interface Tab {

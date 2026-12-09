@@ -33,6 +33,7 @@
             <li><a href="#writing">Writing and linking</a></li>
             <li><a href="#finding">Finding and organising</a></li>
             <li><a href="#visual">Thinking visually</a></li>
+            <li><a href="#flashcards">Flashcards</a></li>
             <li>
               <a href="#ai-agent">AI agent</a>
               <ol>
@@ -282,6 +283,36 @@
           <figure>
             <img src="../screenshots/html-page.png" alt="An HTML page running inside Basalt" width="1360" height="860" loading="lazy" />
           </figure>
+        </section>
+
+        <!-- ───────────────────────────── Flashcards ───────────────────────────── -->
+        <section id="flashcards">
+          <h2>Flashcards</h2>
+          <p>Write flashcards inside your notes and study them with spaced repetition. Basalt schedules each card with FSRS, so cards you know well come back less often and cards you forget come back soon.</p>
+          <h3 id="writing-cards">Writing cards</h3>
+          <p>Cards are read from notes tagged <code>#cards</code> (or a tag under it, such as <code>#cards/french</code>) or with <code>cards: true</code> in their properties. To use every note instead, set <b>Settings → Flashcards → Notes with cards</b> to <b>All notes</b>.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Write</th><th>You get</th></tr></thead>
+              <tbody>
+                <tr><td><code>The capital of France :: Paris</code></td><td>One card: question, then answer.</td></tr>
+                <tr><td><code>Bonjour ::: Hello</code></td><td>Two cards, one each way.</td></tr>
+                <tr><td>Question lines, a line with only <code>?</code>, then answer lines</td><td>One card with a longer answer (up to the next blank line). Use <code>??</code> for both ways.</td></tr>
+                <tr><td><code>{{c1::Canberra}} is the capital of {{c2::Australia}}</code></td><td>A cloze card for each number. Add a hint with <code>{{c1::Canberra::city}}</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Code blocks, comments and math are ignored. A card's deck is the note's <code>deck:</code> property if it has one (use <code>::</code> or <code>/</code> for subdecks), otherwise its folder.</p>
+          <h3 id="studying">Studying</h3>
+          <p>Run <b>Study flashcards</b> from the command palette. The deck list shows how many cards are new, learning and due today; pick a deck, then <b>Study</b>. Press <kbd>Space</kbd> to show the answer, then grade yourself with <kbd>1</kbd> Again, <kbd>2</kbd> Hard, <kbd>3</kbd> Good or <kbd>4</kbd> Easy. Each button shows when you'll see the card next. <kbd>U</kbd> undoes the last answer, <kbd>-</kbd> buries a card until tomorrow, <kbd>@</kbd> suspends it, and <kbd>E</kbd> opens its note at the card.</p>
+          <div class="pair">
+            <figure><img src="../screenshots/flashcards-decks.png" alt="The flashcards deck list with new, learning and due counts" width="1360" height="860" loading="lazy" /><figcaption>The deck list…</figcaption></figure>
+            <figure><img src="../screenshots/flashcards-study.png" alt="A card showing its answer with Again, Hard, Good and Easy buttons" width="1360" height="860" loading="lazy" /><figcaption>…and a card with its answer shown.</figcaption></figure>
+          </div>
+          <h3 id="review-history">Your notes and your history</h3>
+          <p>The first time you review a card, Basalt adds a short id such as <code>^c-x7k2ab</code> to the end of its line, so the card keeps its history when you edit or move it. Notes are otherwise left alone.</p>
+          <p>Review history is kept in <code>.basalt/review/log/</code>: one file per device per month, and each answer is added to the end. Because devices never write to the same file, studying on two synced devices never conflicts, and both end up with the same schedule.</p>
+          <p><b>Settings → Flashcards</b> sets new cards and reviews a day, when the next day starts, desired retention, learning and relearning steps, and the longest interval. Changing the scheduling options reschedules every card from its history.</p>
         </section>
 
         <!-- ───────────────────────────── AI agent ───────────────────────────── -->
@@ -570,6 +601,7 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
                 <tr><td>Files and links</td><td>Folder for new notes, folder for attachments, update links when renaming, file recovery snapshot interval.</td></tr>
                 <tr><td>Daily notes and templates</td><td>Daily notes folder, date format and template; templates folder; unique note name format.</td></tr>
                 <tr><td>Appearance</td><td>Theme (Comb, Basalt or follow the system), accent colour, interface and note fonts, text size, line width, density, icon size; sidebar toolbar buttons; which sidebar tabs, panels and status-bar items show; this hive's crest colour or emoji; export, import and reset themes; CSS snippets.</td></tr>
+                <tr><td>Flashcards</td><td>Which notes have cards (tagged or all), new cards and reviews a day, when the next day starts, desired retention, learning and relearning steps, maximum interval. See <a href="#flashcards">Flashcards</a>.</td></tr>
                 <tr><td>Hotkeys</td><td>Every command with its shortcut. Click one and press new keys to rebind it.</td></tr>
                 <tr><td>AI agent</td><td>See <a href="#ai-agent">AI agent</a>.</td></tr>
                 <tr><td>Connect with MCP</td><td>See <a href="#connect-with-mcp">Connect with MCP</a>.</td></tr>
@@ -615,7 +647,7 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
               </tbody>
             </table>
           </div>
-          <p>Other commands include New canvas, New HTML page, New mind map, New folder, New unique note, Open a table of notes, Edit in live preview, Edit as source, Show backlinks, Show outline, Show properties, Show related notes, Use the Comb theme, Use the Basalt theme, Switch light and dark theme, Edit hotkeys, AI agent settings, Connect your AI app (MCP), Open file recovery, Open a random note, Check for updates and Show updates.</p>
+          <p>Other commands include Study flashcards, New canvas, New HTML page, New mind map, New folder, New unique note, Open a table of notes, Edit in live preview, Edit as source, Show backlinks, Show outline, Show properties, Show related notes, Use the Comb theme, Use the Basalt theme, Switch light and dark theme, Edit hotkeys, AI agent settings, Connect your AI app (MCP), Open file recovery, Open a random note, Check for updates and Show updates.</p>
         </section>
 
         <!-- ───────────────────────────── Design ───────────────────────────── -->

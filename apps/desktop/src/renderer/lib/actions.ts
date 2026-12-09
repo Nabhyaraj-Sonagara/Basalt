@@ -338,6 +338,20 @@ export function openComb(): void {
   setState({ panes: s.panes.map((p) => (p.id === pane.id ? { ...p, tabs: [...p.tabs, tab], active: tab.id } : p)) });
 }
 
+/** Opens the flashcards tab (or focuses it if this pane has one). */
+export function openReview(): void {
+  const s = getState();
+  const pane = activePane(s);
+  const existing = pane.tabs.find((t) => t.kind === 'review');
+  if (existing) {
+    setState({ panes: s.panes.map((p) => (p.id === pane.id ? { ...p, active: existing.id } : p)) });
+    return;
+  }
+  const tab: Tab = { id: newTabId(), kind: 'review', path: null, mode: 'live', history: [], hIndex: -1 };
+  setState({ panes: s.panes.map((p) => (p.id === pane.id ? { ...p, tabs: [...p.tabs, tab], active: tab.id } : p)) });
+  scheduleWorkspaceSave();
+}
+
 export function openTable(query = '[status]'): void {
   const s = getState();
   const pane = activePane(s);

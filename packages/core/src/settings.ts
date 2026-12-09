@@ -1,3 +1,5 @@
+import { DEFAULT_REVIEW_SETTINGS, type ReviewSettings } from './review';
+
 export interface HiveSettings {
   dailyNotes: { folder: string; format: string; template: string };
   templates: { folder: string; dateFormat: string; timeFormat: string };
@@ -16,6 +18,8 @@ export interface HiveSettings {
   links: { updateOnRename: boolean; useWikilinks: boolean };
   snapshots: { intervalMinutes: number; keep: number };
   snippets: string[];
+  /** Flashcards: which notes hold cards, daily limits and scheduling. */
+  review: ReviewSettings;
 }
 
 export const DEFAULT_SETTINGS: HiveSettings = {
@@ -28,6 +32,7 @@ export const DEFAULT_SETTINGS: HiveSettings = {
   links: { updateOnRename: true, useWikilinks: true },
   snapshots: { intervalMinutes: 5, keep: 20 },
   snippets: [],
+  review: { ...DEFAULT_REVIEW_SETTINGS },
 };
 
 type Obj = Record<string, unknown>;

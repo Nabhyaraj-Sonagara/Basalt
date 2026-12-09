@@ -28,7 +28,7 @@ const TEMP = /(\.\d+\.\d+\.tmp|\.basalt-sync\.tmp)$/;
  * audio, video and other binaries stay on the device they were added on.
  */
 export const NOTE_EXTENSIONS: ReadonlySet<string> = new Set([
-  'md', 'markdown', 'txt', 'canvas', 'html', 'htm', 'css', 'js', 'mjs', 'json', 'csv', 'tsv', 'svg', 'yml', 'yaml',
+  'md', 'markdown', 'txt', 'canvas', 'html', 'htm', 'css', 'js', 'mjs', 'json', 'jsonl', 'csv', 'tsv', 'svg', 'yml', 'yaml',
 ]);
 
 /** Whether a hive-relative path is synced. */

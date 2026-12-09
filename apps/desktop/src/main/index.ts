@@ -2,7 +2,8 @@ import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, sessio
 import { existsSync, promises as fs } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CONFIG_DIR, Hive, parseBasaltUri, safeRelPath, type HiveEvent } from '@basalt/core';
+import { randomUUID } from 'node:crypto';
+import { CONFIG_DIR, Hive, ReviewStore, parseBasaltUri, safeRelPath, type HiveEvent, type ReviewRating } from '@basalt/core';
 import {
   PROVIDER_PRESETS,
   SemanticIndex,
@@ -81,7 +82,54 @@ function closePopouts() {
   popouts.clear();
 }
 let semantic: SemanticIndex | null = null;
-const sync = new SyncController((s) => broadcast('sync:status', s));
+const sync = new SyncController(
+  (s) => broadcast('sync:status', s),
+  (paths) => {
+    // Another device's flashcard reviews arrived.
+    if (paths.some((p) => p.startsWith(`${CONFIG_DIR}/review/`))) void review?.reloadLogs();
+  },
+);
+
+// ---------- flashcards ----------
+
+let review: ReviewStore | null = null;
+let deviceId: string | null = null;
+
+/** A random id for this device, so its review log has its own files (which never conflict in sync). */
+async function getDeviceId(): Promise<string> {
+  if (deviceId) return deviceId;
+  const file = join(app.getPath('userData'), 'device.json');
+  try {
+    deviceId = String(JSON.parse(await fs.readFile(file, 'utf8')).id || '') || null;
+  } catch {
+    /* first run */
+  }
+  if (!deviceId) {
+    deviceId = randomUUID().replace(/-/g, '').slice(0, 16);
+    await fs.mkdir(app.getPath('userData'), { recursive: true });
+    await fs.writeFile(file, JSON.stringify({ id: deviceId }));
+  }
+  return deviceId;
+}
+
+function requireReview(): ReviewStore {
+  if (!review) throw new Error('No hive is open.');
+  return review;
+}
+
+async function openReview(h: Hive) {
+  review?.close();
+  review = new ReviewStore(h, await getDeviceId());
+  let timer: NodeJS.Timeout | null = null;
+  review.on('change', () => {
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      broadcast('review:change', null);
+    }, 120);
+  });
+  await review.load();
+}
 let semanticDirty = true;
 let pending: HiveChange[] = [];
 let flushTimer: NodeJS.Timeout | null = null;
@@ -134,6 +182,7 @@ async function openHive(path: string, create = false): Promise<HiveSnapshot> {
   appState.lastHive = root;
   await saveState();
   win?.setTitle(`${hive.name} — Basalt`);
+  await openReview(hive);
   void sync.attach(hive);
   return snapshot(hive);
 }
@@ -386,6 +435,8 @@ function registerIpc() {
   handle('app:closeHive', async () => {
     closePopouts();
     await sync.attach(null);
+    review?.close();
+    review = null;
     await hive?.close();
     hive = null;
     appState.lastHive = null;
@@ -507,7 +558,25 @@ function registerIpc() {
   handle('hive:dailyNote', async (iso?: string) => (await requireHive().dailyNote(iso ? new Date(iso) : new Date())).path);
   handle('hive:uniqueNote', () => requireHive().uniqueNote());
   handle('hive:templates', () => requireHive().templates());
-  handle('hive:saveSettings', (patch) => requireHive().saveSettings(patch));
+  handle('hive:saveSettings', async (patch) => {
+    const saved = await requireHive().saveSettings(patch);
+    if (patch && typeof patch === 'object' && 'review' in patch && review) {
+      review.reparseAll();
+      review.replayAll();
+    }
+    return saved;
+  });
+
+  handle('review:decks', () => requireReview().decks());
+  handle('review:next', (deck, skip) => requireReview().next(String(deck ?? ''), undefined, Array.isArray(skip) ? skip.map(String) : []));
+  handle('review:answer', (id, rating, ms) => {
+    const r = Number(rating);
+    if (![1, 2, 3, 4].includes(r)) throw new Error('Rating must be 1 to 4.');
+    return requireReview().answer(String(id), r as ReviewRating, typeof ms === 'number' ? ms : undefined);
+  });
+  handle('review:undo', () => requireReview().undo());
+  handle('review:bury', (id) => requireReview().bury(String(id)));
+  handle('review:suspend', (id) => requireReview().suspend(String(id)));
   handle('hive:readConfig', (n: string) => requireHive().readConfig(n));
   handle('hive:writeConfig', (n: string, d: unknown) => requireHive().writeConfig(n, d));
   handle('hive:readConfigText', (n: string) => requireHive().readConfigText(n));
