@@ -3,7 +3,7 @@ import { existsSync, promises as fs } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { CONFIG_DIR, Hive, ReviewStore, parseBasaltUri, safeRelPath, type CustomStudy, type FlagNumber, type HiveEvent, type ReviewRating, type StatsRange, type StudySession } from '@basalt/core';
+import { CONFIG_DIR, Hive, ReviewStore, exportApkg, exportCsv, importAnkiFile, parseBasaltUri, safeRelPath, type CustomStudy, type FlagNumber, type HiveEvent, type ReviewRating, type StatsRange, type StudySession } from '@basalt/core';
 import {
   PROVIDER_PRESETS,
   SemanticIndex,
@@ -21,7 +21,7 @@ import {
   type ProviderConfig,
   type SemanticHit,
 } from '@basalt/ai';
-import type { AiSettings, AppInfo, ChatStart, FlashcardsRequest, IllustrateRequest, ConnectClientId, HiveChange, HiveSnapshot, NoteSummary, ProviderSettings, UriRequest } from '../shared/api';
+import type { AiSettings, AppInfo, CardsExportRequest, CardsExportResult, CardsImportOptions, ChatStart, FlashcardsRequest, IllustrateRequest, ConnectClientId, HiveChange, HiveSnapshot, NoteSummary, ProviderSettings, UriRequest } from '../shared/api';
 import { editableContextMenu, installMenu } from './menu';
 import { checkForUpdates, initUpdater, installUpdate, updateStatus } from './updater';
 import { SyncController } from './sync';
@@ -647,6 +647,63 @@ function registerIpc() {
   handle('review:addCards', (path, lines) => {
     if (typeof path !== 'string' || !Array.isArray(lines)) throw new Error('Expected a note path and card lines.');
     return requireReview().addCards(path, lines.map(String));
+  });
+  // Files chosen in the open dialog, by token: the renderer never names a path to read.
+  const importPicks = new Map<string, string>();
+  handle('review:pickImport', async function () {
+    const res = await dialog.showOpenDialog(BrowserWindow.fromWebContents(this.sender)!, {
+      title: 'Import flashcards',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Anki decks and text files', extensions: ['apkg', 'colpkg', 'csv', 'tsv', 'txt'] },
+        { name: 'Anki decks', extensions: ['apkg', 'colpkg'] },
+        { name: 'Text files', extensions: ['csv', 'tsv', 'txt'] },
+      ],
+    });
+    const file = res.canceled ? undefined : res.filePaths[0];
+    if (!file) return null;
+    const token = randomUUID();
+    importPicks.set(token, file);
+    return { token, name: basename(file), kind: /\.(apkg|colpkg)$/i.test(file) ? 'package' : 'text' };
+  });
+  handle('review:importFile', async (token, raw) => {
+    const file = importPicks.get(String(token));
+    if (!file) throw new Error('Choose the file again.');
+    const o = (raw ?? {}) as Partial<CardsImportOptions>;
+    const folder = o.folder?.trim() ? safeRelPath(String(o.folder).trim().replace(/\/+$/, '')) : 'Anki';
+    const summary = await importAnkiFile(requireReview(), file, {
+      folder,
+      layout: o.layout === 'notes' ? 'notes' : 'lines',
+      scheduling: o.scheduling !== false,
+      duplicates: o.duplicates === 'keep' ? 'keep' : 'skip',
+      deck: o.deck?.trim() ? String(o.deck).trim() : undefined,
+    });
+    importPicks.delete(String(token));
+    broadcast('review:change', null);
+    return summary;
+  });
+  handle('review:exportCards', async function (raw): Promise<CardsExportResult | null> {
+    const o = (raw ?? {}) as Partial<CardsExportRequest>;
+    const store = requireReview();
+    const query = String(o.query ?? '').trim();
+    const cards = query ? store.search(query) : store.cards();
+    if (!cards.length) throw new Error(query ? 'No cards match that search.' : 'This hive has no cards yet.');
+    const csv = o.format === 'csv';
+    const name = (String(o.name ?? '').replace(/[\\/:*?"<>|]/g, '-').trim() || 'Flashcards').slice(0, 80);
+    const res = await dialog.showSaveDialog(BrowserWindow.fromWebContents(this.sender)!, {
+      title: 'Export flashcards',
+      defaultPath: `${name}.${csv ? 'txt' : 'apkg'}`,
+      filters: csv ? [{ name: 'Text for Anki', extensions: ['txt', 'csv', 'tsv'] }] : [{ name: 'Anki deck', extensions: ['apkg'] }],
+    });
+    if (res.canceled || !res.filePath) return null;
+    if (csv) {
+      const { text, count } = exportCsv(store, cards);
+      await fs.writeFile(res.filePath, text);
+      return { path: res.filePath, notes: count, cards: count, media: 0, skipped: cards.length - count };
+    }
+    const { data, summary } = await exportApkg(store, cards, { scheduling: o.scheduling !== false });
+    await fs.writeFile(res.filePath, data);
+    return { path: res.filePath, ...summary };
   });
   handle('hive:readConfig', (n: string) => requireHive().readConfig(n));
   handle('hive:writeConfig', (n: string, d: unknown) => requireHive().writeConfig(n, d));

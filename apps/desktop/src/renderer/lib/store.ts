@@ -85,6 +85,10 @@ export interface State {
   generateCards: { path: string; selection?: string } | null;
   /** The image occlusion editor: for a note (or a new one), or editing a block at lines line–endLine. */
   occlusion: { path?: string; line?: number; endLine?: number; data?: Occlusion } | null;
+  /** The Anki import or export dialog; export can start from a deck or search. */
+  cardsTransfer: { mode: 'import' } | { mode: 'export'; query?: string } | null;
+  /** Asks the Review tab to show its deck list with this deck chosen (`''` for none). */
+  reviewDeck: string | null;
   toasts: Toast[];
   prompt: PromptState | null;
   bookmarks: Bookmark[];
@@ -144,6 +148,8 @@ let state: State = {
   focusCard: null,
   generateCards: null,
   occlusion: null,
+  cardsTransfer: null,
+  reviewDeck: null,
   toasts: [],
   prompt: null,
   bookmarks: [],

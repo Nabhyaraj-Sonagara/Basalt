@@ -1053,6 +1053,42 @@ await step('flashcards: draw image occlusion cards and study them', async () => 
   assert.match(after, /\n```\n\^c-[a-z0-9]{6}\n/, 'the id stays');
 });
 
+await step('flashcards: import a CSV deck and export an Anki package', async () => {
+  await clearToasts();
+  const csv = join(base, 'Spanish words.csv');
+  writeFileSync(csv, '#separator:comma\n#deck:Spanish\n#tags:imported\nhola,hello\n"adiós, amigo",goodbye friend\n');
+  await app.evaluate(({ dialog }, f) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] });
+  }, csv);
+  await palette('Import flashcards from Anki');
+  const dlg = page.locator('.dialog-cards-transfer');
+  await dlg.waitFor();
+  await dlg.locator('button', { hasText: 'Choose a file' }).click();
+  await dlg.locator('.import-file-name', { hasText: 'Spanish words.csv' }).waitFor();
+  await shot('42-flashcards-import');
+  await dlg.locator('button', { hasText: /^Import$/ }).click();
+  await dlg.locator('h2', { hasText: 'Imported 2 cards' }).waitFor();
+  const text = await readWhen('Anki/Spanish (imported).md', /hola :: hello/);
+  assert.match(text, /^---\ndeck: Spanish\ntags: \[cards, imported\]\n---/);
+  assert.match(text, /\nhola :: hello \^c-[a-z0-9]+\nadiós, amigo :: goodbye friend \^c-[a-z0-9]+\n/);
+  await dlg.locator('button', { hasText: /^Study$/ }).click();
+  await dlg.waitFor({ state: 'detached' });
+  // Study lands on the imported deck, even though the Review tab was mid-study.
+  await page.locator('.deck-overview h2', { hasText: 'Spanish' }).waitFor();
+  assert.match(await page.locator('.deck-overview').innerText(), /2 cards/);
+
+  const target = join(base, 'Spanish.apkg');
+  await app.evaluate(({ dialog }, f) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: f });
+  }, target);
+  await page.locator('.review-links button', { hasText: 'Export' }).click();
+  await dlg.waitFor();
+  await dlg.locator('select[aria-label="Cards"]').selectOption('deck:Spanish');
+  await dlg.locator('button', { hasText: 'Export…' }).click();
+  await page.locator('.bs-toast', { hasText: 'Exported 2 cards to Spanish.apkg' }).waitFor();
+  assert.equal(readFileSync(target).subarray(0, 2).toString(), 'PK', 'an Anki package is a zip file');
+});
+
 await step('no renderer errors', async () => {
   assert.deepEqual(errors, []);
 });

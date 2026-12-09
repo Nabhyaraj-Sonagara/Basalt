@@ -3,6 +3,51 @@ import type { Backlink, FileEntry, Graph, HiveSettings, SearchResult, TreeNode, 
 import type { ProviderConfig, ChatMessage, SemanticHit, ProviderKind, ChatImage, IllustrationKind, FlashcardStyle } from '@basalt/ai/types-only';
 export type { ChatImage, IllustrationKind, FlashcardStyle };
 
+/** How an Anki package or CSV file is brought in. */
+export interface CardsImportOptions {
+  /** `lines`: simple cards as lines in one note per deck; `notes`: one note per Anki note. */
+  layout: 'lines' | 'notes';
+  /** Bring review history, suspensions, flags and the order of new cards. */
+  scheduling: boolean;
+  duplicates: 'skip' | 'keep';
+  /** Folder for the imported notes. */
+  folder: string;
+  /** Deck for CSV rows that name none. */
+  deck?: string;
+}
+
+export interface CardsImportSummary {
+  notes: number;
+  cards: number;
+  lines: number;
+  noteFiles: number;
+  cardTypes: string[];
+  media: number;
+  reviews: number;
+  skipped: number;
+  warnings: string[];
+  /** Decks the imported cards are in. */
+  decks: string[];
+}
+
+export interface CardsExportRequest {
+  format: 'apkg' | 'csv';
+  /** A card search; empty for every card. */
+  query: string;
+  scheduling: boolean;
+  /** Suggested file name, without extension. */
+  name: string;
+}
+
+export interface CardsExportResult {
+  path: string;
+  notes: number;
+  cards: number;
+  media: number;
+  /** Cards an Anki package can't hold (image occlusions). */
+  skipped: number;
+}
+
 export interface NoteSummary {
   path: string;
   title: string;
@@ -321,6 +366,12 @@ export interface BasaltApi {
     customStudy(choice: CustomStudy): Promise<StudySession | null>;
     /** Appends card lines under “## Flashcards” and tags the note #cards if needed; resolves with its card count. */
     addCards(notePath: string, lines: string[]): Promise<number>;
+    /** Asks for an Anki package (.apkg, .colpkg) or a CSV / text file to import. */
+    pickImport(): Promise<{ token: string; name: string; kind: 'package' | 'text' } | null>;
+    /** Imports the file `pickImport` chose. */
+    importFile(token: string, opts: CardsImportOptions): Promise<CardsImportSummary>;
+    /** Writes cards to an Anki package or CSV file the user chooses; null if they cancel. */
+    exportCards(req: CardsExportRequest): Promise<CardsExportResult | null>;
     /** Cards, decks or history changed (an edit, an answer, or a sync from another device). */
     onChange(cb: () => void): () => void;
   };

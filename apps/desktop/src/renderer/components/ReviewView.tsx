@@ -3,7 +3,7 @@ import { Button, EmptyState, Kbd } from '@basalt/ui';
 import { FLAGS, formatInterval, type DeckNode, type FlagNumber, type ReviewRating, type StudySession, type StudyStep } from '@basalt/core/browser';
 import { api, createNote, errorToast, openCards, openLink, openPath, openStats, showCardInfo } from '../lib/actions';
 import { formatHotkey } from '../lib/commands';
-import { getState, setState, toast } from '../lib/store';
+import { getState, setState, toast, useStore } from '../lib/store';
 import { CustomStudyDialog, DeckOptionsDialog, SessionDialog } from './ReviewDialogs';
 import { StudyFace, stopSounds } from './StudyFace';
 
@@ -135,6 +135,18 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
       loadDecks();
     });
   }, [loadDecks]);
+
+  // Another view asked for the deck list (after an import, say).
+  const wantDeck = useStore((s) => s.reviewDeck);
+  useEffect(() => {
+    if (wantDeck === null) return;
+    stopSounds();
+    setSource(null);
+    setStep(null);
+    setDeck(wantDeck || null);
+    loadDecks();
+    setState({ reviewDeck: null });
+  }, [wantDeck, loadDecks]);
 
   // While nothing is due, look again now and then: learning cards come due within minutes.
   useEffect(() => {
@@ -307,7 +319,11 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
             </Button>
           }
         >
-          Tag a note <code>#cards</code> and write cards in it: <code>Question :: Answer</code>, or clozes like <code>{'{{c1::hidden}}'}</code>. Or open a note and run “Generate flashcards from this note”.
+          Tag a note <code>#cards</code> and write cards in it: <code>Question :: Answer</code>, or clozes like <code>{'{{c1::hidden}}'}</code>. Or open a note and run “Generate flashcards from this note”, or{' '}
+          <button type="button" className="link-button" onClick={() => setState({ cardsTransfer: { mode: 'import' } })}>
+            import an Anki deck
+          </button>
+          .
         </EmptyState>
       </div>
     );
@@ -329,6 +345,12 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
               </Button>
               <Button size="sm" variant="quiet" icon="comb" onClick={() => openStats()}>
                 Statistics
+              </Button>
+              <Button size="sm" variant="quiet" icon="new-note" onClick={() => setState({ cardsTransfer: { mode: 'import' } })}>
+                Import
+              </Button>
+              <Button size="sm" variant="quiet" icon="external" onClick={() => setState({ cardsTransfer: { mode: 'export', query: deck ? `deck:"${deck}"` : undefined } })}>
+                Export
               </Button>
             </span>
           </header>

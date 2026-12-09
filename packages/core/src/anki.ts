@@ -319,6 +319,8 @@ export interface ImportSummary {
   reviews: number;
   skipped: number;
   warnings: string[];
+  /** Decks the imported cards are in. */
+  decks: string[];
 }
 
 export interface ImportPlan {
@@ -395,7 +397,7 @@ export function planAnkiImport(col: AnkiCollection, opts: ImportOptions = {}): I
   const mediaFolder = (opts.mediaFolder ?? 'Attachments/Anki').replace(/\/+$/, '');
   const layout = opts.layout ?? 'lines';
   const now = opts.now ?? Date.now();
-  const summary: ImportSummary = { notes: 0, cards: 0, lines: 0, noteFiles: 0, cardTypes: [], media: 0, reviews: 0, skipped: 0, warnings: [] };
+  const summary: ImportSummary = { notes: 0, cards: 0, lines: 0, noteFiles: 0, cardTypes: [], media: 0, reviews: 0, skipped: 0, warnings: [], decks: [] };
   const cardsByNote = new Map<number, AnkiCard[]>();
   for (const c of col.cards) cardsByNote.set(c.nid, [...(cardsByNote.get(c.nid) ?? []), c].sort((a, b) => a.ord - b.ord));
   const revlogByCard = new Map<number, AnkiRevlog[]>();
@@ -469,6 +471,7 @@ export function planAnkiImport(col: AnkiCollection, opts: ImportOptions = {}): I
     }
     if (new Set(cards.map((c) => c.did)).size > 1) summary.warnings.push(`Some notes had cards in more than one deck; each note now uses the deck of its first card.`);
     summary.notes++;
+    if (!summary.decks.includes(deck)) summary.decks.push(deck);
 
     // Anki writes nested tags as `a::b`; Basalt as `a/b`.
     const tags = [...new Set(note.tags.map((t) => t.split('::').filter(Boolean).join('/')).filter(Boolean))];

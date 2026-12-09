@@ -57,4 +57,30 @@ describe('basalt cards and review', () => {
     expect(readFileSync(join(dir, 'Geo.md'), 'utf8')).toMatch(/Capital of Peru :: Lima \^c-[a-z0-9]+\n/);
     expect(run(['cards', 'list', 'is:learn'])).toMatch(/learning/);
   });
+
+  it('exports an Anki deck and text, and imports them into another hive', () => {
+    const files = mkdtempSync(join(tmpdir(), 'basalt-anki-cli-'));
+    try {
+      const apkg = join(files, 'geo.apkg');
+      expect(run(['cards', 'export', apkg, '--deck', 'Geography'])).toMatch(/Wrote 2 cards \(2 notes, 0 media files\)/);
+      const txt = join(files, 'geo.txt');
+      expect(JSON.parse(run(['--json', 'cards', 'export', txt, '-q', 'Peru'])).cards).toBe(1);
+      expect(readFileSync(txt, 'utf8')).toContain('Capital of Peru\tLima\tGeography::Americas\t');
+      const before = dir;
+      const counts = JSON.parse(run(['--json', 'cards', 'due', '--deck', 'Geography'])).counts;
+      dir = mkdtempSync(join(tmpdir(), 'basalt-cards-in-'));
+      try {
+        expect(run(['cards', 'import', apkg])).toMatch(/Imported 2 cards from 2 notes \(2 as card lines, 0 as notes\) into Anki\/\.\n2 past reviews kept\./);
+        expect(JSON.parse(run(['--json', 'cards', 'due'])).counts).toEqual(counts);
+        const again = JSON.parse(run(['--json', 'cards', 'import', apkg]));
+        expect(again).toMatchObject({ notes: 0, skipped: 2 });
+        expect(JSON.parse(run(['--json', 'cards', 'import', txt, '--deck', 'Other'])).skipped).toBe(1);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+        dir = before;
+      }
+    } finally {
+      rmSync(files, { recursive: true, force: true });
+    }
+  });
 });
