@@ -15,6 +15,16 @@ cpSync(join(root, 'fixtures/sample-hive'), hive, { recursive: true });
 const out = process.argv[2] ?? join(root, 'apps/desktop/e2e/screenshots');
 mkdirSync(out, { recursive: true });
 const read = (p) => readFileSync(join(hive, p), 'utf8');
+// A note can be written in more than one step; wait until the file says what we expect.
+async function readWhen(p, re, timeout = 5000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    let text = '';
+    try { text = read(p); } catch {}
+    if (re.test(text) || Date.now() > end) return text;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Basalt's Mod key is Cmd on macOS and Ctrl elsewhere.
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -532,7 +542,7 @@ await step('ask the assistant to map a note', async () => {
   await page.locator('.dialog-illustrate button:has-text("Illustrate")').last().click();
   await page.waitForSelector('.mm-node.depth-0', { timeout: 15000 });
   assert.equal(await page.inputValue('.note-title'), 'Welcome map 1');
-  const md = read('Welcome map 1.md');
+  const md = await readWhen('Welcome map 1.md', /^source: /m);
   assert.match(md, /^source: "\[\[Welcome\]\]"$/m);
   assert.match(md, /^- Try things\n  - Comb view\n- Install$/m);
   assert.match(modelRequests.at(-1).messages[1].content, /Welcome to your hive/);
