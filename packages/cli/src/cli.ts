@@ -1,7 +1,8 @@
 import { Command } from 'commander';
 import { createInterface } from 'node:readline';
 import { resolve } from 'node:path';
-import { formatInterval, Hive, type ReviewRating } from '@basalt/core';
+import { writeFile } from 'node:fs/promises';
+import { exportApkg, exportCsv, formatInterval, Hive, importAnkiFile, type ReviewRating } from '@basalt/core';
 import { buildSystemPrompt, claudeConsoleSignIn, createProvider, providersFromEnv } from '@basalt/ai';
 import { runMcp } from './mcp';
 import { cardSummary, cliDeviceId, newNotePath, openReview, plainCard, resolveNote, semanticIndex } from './notes';
@@ -323,6 +324,65 @@ cards
     const path = resolveNote(hive, ref);
     const total = await (await openReview(hive)).addCards(path, lines);
     out({ note: path, added: lines.length, cardsInNote: total }, () => `Added ${lines.length} card${lines.length === 1 ? '' : 's'} to ${path} (${total} in the note).`);
+  });
+
+cards
+  .command('import <file>')
+  .description('Import an Anki deck (.apkg), Anki collection (.colpkg) or CSV/text file (Anki’s # header lines are understood)')
+  .option('-f, --folder <folder>', 'folder for the imported notes', 'Anki')
+  .option('--notes', 'write every Anki note as a note of its own, not simple cards as lines')
+  .option('--no-scheduling', 'leave out review history, suspensions and flags')
+  .option('--keep-duplicates', 'import cards whose front is already in the deck')
+  .option('-d, --deck <deck>', 'deck for CSV rows that name none')
+  .action(async (file: string, o: { folder: string; notes?: boolean; scheduling: boolean; keepDuplicates?: boolean; deck?: string }) => {
+    const store = await openReview(await getHive());
+    const s = await importAnkiFile(store, resolve(file), {
+      folder: o.folder,
+      layout: o.notes ? 'notes' : 'lines',
+      scheduling: o.scheduling,
+      duplicates: o.keepDuplicates ? 'keep' : 'skip',
+      deck: o.deck,
+    });
+    out(s, () =>
+      [
+        `Imported ${s.cards} card${s.cards === 1 ? '' : 's'} from ${s.notes} note${s.notes === 1 ? '' : 's'} (${s.lines} as card lines, ${s.noteFiles} as notes) into ${o.folder}/.`,
+        s.reviews ? `${s.reviews} past reviews kept.` : '',
+        s.media ? `${s.media} pictures and sounds in Attachments/Anki/.` : '',
+        s.cardTypes.length ? `New card types: ${s.cardTypes.join(', ')}.` : '',
+        s.skipped ? `${s.skipped} note${s.skipped === 1 ? ' was' : 's were'} already in the hive and left out.` : '',
+        ...s.warnings,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    );
+  });
+
+cards
+  .command('export <file>')
+  .description('Export cards to an Anki deck (.apkg) or tab-separated text (.txt, .tsv or .csv)')
+  .option('-d, --deck <deck>')
+  .option('-q, --query <search>', 'only cards a search finds')
+  .option('--no-scheduling', 'export every card as new, without history')
+  .action(async (file: string, o: { deck?: string; query?: string; scheduling: boolean }) => {
+    const store = await openReview(await getHive());
+    const q = `${deckQuery(o.deck)}${o.query ?? ''}`.trim();
+    const chosen = q ? store.search(q) : store.cards();
+    if (!chosen.length) throw new Error(q ? 'No cards match.' : 'This hive has no cards.');
+    const target = resolve(file);
+    if (/\.(txt|tsv|csv)$/i.test(target)) {
+      const { text, count } = exportCsv(store, chosen);
+      await writeFile(target, text);
+      out({ file: target, cards: count }, () => `Wrote ${count} card${count === 1 ? '' : 's'} to ${target}.`);
+      return;
+    }
+    const { data, summary } = await exportApkg(store, chosen, { scheduling: o.scheduling });
+    const apkg = /\.apkg$/i.test(target) ? target : `${target}.apkg`;
+    await writeFile(apkg, data);
+    out({ file: apkg, ...summary }, () =>
+      [`Wrote ${summary.cards} card${summary.cards === 1 ? '' : 's'} (${summary.notes} notes, ${summary.media} media files) to ${apkg}.`, summary.skipped ? `${summary.skipped} image occlusion cards were left out.` : '']
+        .filter(Boolean)
+        .join('\n'),
+    );
   });
 
 program

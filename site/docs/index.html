@@ -304,15 +304,42 @@
           </div>
           <p>Code blocks, comments and math are ignored. A card's deck is the note's <code>deck:</code> property if it has one (use <code>::</code> or <code>/</code> for subdecks), otherwise its folder.</p>
           <h3 id="studying">Studying</h3>
-          <p>Run <b>Study flashcards</b> from the command palette. The deck list shows how many cards are new, learning and due today; pick a deck, then <b>Study</b>. Press <kbd>Space</kbd> to show the answer, then grade yourself with <kbd>1</kbd> Again, <kbd>2</kbd> Hard, <kbd>3</kbd> Good or <kbd>4</kbd> Easy. Each button shows when you'll see the card next. <kbd>U</kbd> undoes the last answer, <kbd>-</kbd> buries a card until tomorrow, <kbd>@</kbd> suspends it, and <kbd>E</kbd> opens its note at the card.</p>
+          <p>Run <b>Study flashcards</b> from the command palette. The deck list shows how many cards are new, learning and due today; pick a deck, then <b>Study</b>. Press <kbd>Space</kbd> to show the answer, then grade yourself with <kbd>1</kbd> Again, <kbd>2</kbd> Hard, <kbd>3</kbd> Good or <kbd>4</kbd> Easy. Each button shows when you'll see the card next. <kbd>U</kbd> undoes the last answer, <kbd>-</kbd> buries a card until tomorrow, <kbd>@</kbd> suspends it, <kbd>=</kbd> and <kbd>!</kbd> do the same for every card from its note, <kbd>R</kbd> replays its sounds, and <kbd>E</kbd> opens its note at the card.</p>
           <p>While studying, <kbd>Ctrl/Cmd</kbd>+<kbd>1</kbd>–<kbd>6</kbd> flags the card (Red, Orange, Green, Blue, Pink, Turquoise; the same keys clear it), <kbd>*</kbd> marks it (its note gets the <code>#marked</code> tag), and <kbd>I</kbd> opens <b>Card info</b> in the right sidebar: interval, stability, difficulty, the chance you'd recall it now, and every review.</p>
           <div class="pair">
             <figure><img src="../screenshots/flashcards-decks.png" alt="The flashcards deck list with new, learning and due counts" width="1360" height="860" loading="lazy" /><figcaption>The deck list…</figcaption></figure>
             <figure><img src="../screenshots/flashcards-study.png" alt="A card showing its answer with Again, Hard, Good and Easy buttons" width="1360" height="860" loading="lazy" /><figcaption>…and a card with its answer shown.</figcaption></figure>
           </div>
+          <h3 id="card-types">Card types and typed answers</h3>
+          <p>For cards with more than a question and an answer, such as a word with its meaning, an example and a recording, use a <b>card type</b>. A note with <code>cardtype: Name</code> in its properties takes its fields from properties of the same name or from <code>## Field</code> headings, and the card type makes its cards. The built-in types are Basic, Basic (and reversed card), Basic (optional reversed card), Basic (type in the answer) and Cloze.</p>
+          <p>Your own card types are notes in the <b>Card types</b> folder: <code>Card types/Vocab.md</code> makes the type Vocab. Give it <code>fields: [Word, Meaning, Example]</code> in its properties and these sections, which may hold HTML in a code block:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Section</th><th>What it is</th></tr></thead>
+              <tbody>
+                <tr><td><code>## Front</code>, <code>## Back</code></td><td>The first card's two sides. <code>{{Word}}</code> puts in a field, <code>{{FrontSide}}</code> the front, <code>{{#Example}}…{{/Example}}</code> shows text only when a field has something (<code>{{^Example}}</code> when it's empty).</td></tr>
+                <tr><td><code>## Recall front</code>, <code>## Recall back</code></td><td>Another card from the same note, named Recall. Add as many as you like; a card is made only when its front isn't empty.</td></tr>
+                <tr><td><code>## Styling</code></td><td>CSS for the cards. <code>.card</code> is the card itself, and <code>.nightMode</code> is set in the dark theme. It never reaches the rest of Basalt.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Fields can go through filters: <code>{{hint:Example}}</code> hides it behind a link, <code>{{text:Word}}</code> drops formatting, <code>{{cloze:Text}}</code> makes cloze cards, <code>{{tts fr_FR:Word}}</code> reads it aloud, and <code>{{type:Meaning}}</code> asks you to type the answer. With a typed answer, press <kbd>Enter</kbd> to check it: the back shows what you typed against the answer, letter by letter. <code>{{Tags}}</code>, <code>{{Deck}}</code>, <code>{{Subdeck}}</code>, <code>{{Card}}</code>, <code>{{Type}}</code> and <code>{{CardFlag}}</code> fill in what they say.</p>
+          <figure>
+            <img src="../screenshots/flashcards-type-in.png" alt="A card type card after typing an answer, with the wrong letters marked" width="1360" height="860" loading="lazy" />
+            <figcaption>A typed answer, checked.</figcaption>
+          </figure>
+          <h3 id="card-sounds">Sounds and speech</h3>
+          <p>Sounds in a card (<code>![[word.mp3]]</code>) play when the card or its answer appears, one after another; <kbd>R</kbd> plays them again. <code>{{tts lang:Field}}</code> reads text aloud with your system's voices, with optional <code>voices=</code> and <code>speed=</code>. Two deck options control this: <b>Play sounds automatically</b> and <b>Replay the question with the answer</b>. On Linux, speech needs speech-dispatcher.</p>
+          <h3 id="image-occlusion">Image occlusion</h3>
+          <p>Run <b>Add image occlusion cards</b> to hide parts of a picture, such as the labels on a diagram. Choose a picture from the hive or your computer, then draw masks with the <b>Rectangle</b> (<kbd>R</kbd>), <b>Ellipse</b> (<kbd>E</kbd>) or <b>Polygon</b> (<kbd>P</kbd>; click the first point or press <kbd>Enter</kbd> to close it) tools. With <b>Select</b> (<kbd>S</kbd>) you can move, label, delete and group masks; grouped masks are one card. Each card hides every mask and asks for one (<b>Hide all, guess one</b>), or hides just the one it asks for (<b>Hide one, guess one</b>).</p>
+          <p>The cards are an <code>```occlusion</code> block in the note, listing the picture and each mask, so they sync and can be edited like any text. <b>Edit masks</b> while studying opens the block in the editor again.</p>
+          <div class="pair">
+            <figure><img src="../screenshots/flashcards-occlusion-editor.png" alt="The image occlusion editor with three masks drawn on a picture" width="1360" height="860" loading="lazy" /><figcaption>Drawing masks…</figcaption></figure>
+            <figure><img src="../screenshots/flashcards-occlusion.png" alt="Studying an image occlusion card with one mask highlighted" width="1360" height="860" loading="lazy" /><figcaption>…and studying them.</figcaption></figure>
+          </div>
           <h3 id="review-history">Your notes and your history</h3>
-          <p>The first time you review a card, Basalt adds a short id such as <code>^c-x7k2ab</code> to the end of its line, so the card keeps its history when you edit or move it. Notes are otherwise left alone.</p>
-          <p>Review history is kept in <code>.basalt/review/log/</code>: one file per device per month, and each answer is added to the end. Because devices never write to the same file, studying on two synced devices never conflicts, and both end up with the same schedule.</p>
+          <p>The first time you review a card, Basalt adds a short id such as <code>^c-x7k2ab</code> to the end of its line, so the card keeps its history when you edit or move it (after an occlusion block, the id goes on the next line; a card type note gets a <code>card-id</code> property). Notes are otherwise left alone.</p>
+          <p>Review history is kept in <code>.basalt/review/log/</code>: one file per device per month, and each answer is added to the end. Because devices never write to the same file, studying on two synced devices never conflicts, and both end up with the same schedule. Once a month Basalt also zips <code>.basalt/review/</code> into <code>.basalt/review-backups/</code> on each computer, keeping a year of them.</p>
           <h3 id="deck-options">Deck options and presets</h3>
           <p>Choose a deck, then <b>Options</b>. A deck uses a <b>preset</b>: a named set of options that several decks can share. Subdecks use their parent's preset unless you choose another. <b>Default</b> is the preset in <b>Settings → Flashcards</b>; <b>New preset</b> copies the current one so you can change it for one deck. Changes save as you make them, and changing the scheduling options reschedules the deck's cards from their history.</p>
           <figure>
@@ -353,15 +380,28 @@
                 <tr><td><code>deck:Spanish</code>, <code>deck:"Lang::Spanish"</code>, <code>deck:Lang*</code></td><td>Cards in a deck and its subdecks.</td></tr>
                 <tr><td><code>is:new</code>, <code>is:learn</code>, <code>is:review</code>, <code>is:due</code></td><td>Cards in that state; due means due by tomorrow.</td></tr>
                 <tr><td><code>is:suspended</code>, <code>is:buried</code>, <code>is:leech</code>, <code>is:marked</code>, <code>is:flagged</code>, <code>flag:1</code></td><td>Cards you've set aside, tagged or flagged.</td></tr>
-                <tr><td><code>card:basic</code>, <code>card:reverse</code>, <code>card:cloze</code>, <code>card:2</code></td><td>By kind, or cloze number.</td></tr>
+                <tr><td><code>card:basic</code>, <code>card:reverse</code>, <code>card:cloze</code>, <code>card:2</code>, <code>card:Recall</code></td><td>By kind, cloze or mask number, or a card type's card name.</td></tr>
+                <tr><td><code>note:Vocab</code>, <code>note:Cloze</code>, <code>note:"Image Occlusion"</code></td><td>By card type (card lines count as Basic, Basic (and reversed card) or Cloze).</td></tr>
                 <tr><td><code>rated:7</code>, <code>rated:7:1</code></td><td>Answered in the last 7 days; with <code>:1</code>, answered Again.</td></tr>
-                <tr><td><code>added:30</code>, <code>introduced:7</code></td><td>Added in the last 30 days; first studied in the last 7.</td></tr>
+                <tr><td><code>added:30</code>, <code>introduced:7</code>, <code>edited:3</code></td><td>Added in the last 30 days; first studied in the last 7; note changed in the last 3.</td></tr>
                 <tr><td><code>prop:ivl&gt;=30</code>, <code>prop:due=1</code>, <code>prop:lapses&gt;3</code></td><td>By interval, days until due, reviews (<code>reps</code>), lapses, stability (<code>s</code>), difficulty (<code>d</code>), recall chance (<code>r</code>) or new-card position (<code>pos</code>).</td></tr>
               </tbody>
             </table>
           </div>
+          <h3 id="card-tools">Card tools</h3>
+          <p>The <b>Tools</b> menu in the cards browser works on the cards your search finds:</p>
+          <ul>
+            <li><b>Find and replace</b> changes text in card lines and in card type fields, never block ids, field names or other text in your notes. It counts the matches first; regular expressions can use <code>$1</code> in the replacement.</li>
+            <li><b>Find duplicates</b> lists cards with the same front, ignoring case and formatting. The editor also underlines a card whose front another card in its deck already has; hover it to see where.</li>
+            <li><b>Check media</b> lists pictures and sounds cards use that can't be found, and imported Anki files that no note uses any more (you can move those to the trash).</li>
+            <li><b>Empty cards</b> lists cards you've studied that their note no longer makes, because a field is now empty. Their history is kept, so filling the field in again brings them back.</li>
+          </ul>
+          <figure>
+            <img src="../screenshots/flashcards-tools.png" alt="Find and replace in cards, showing the number of matches" width="1360" height="860" loading="lazy" />
+            <figcaption>Find and replace in cards.</figcaption>
+          </figure>
           <h3 id="flashcard-stats">Statistics</h3>
-          <p>Run <b>Flashcard statistics</b> (or <b>Statistics</b> on the deck list) for one deck or all of them over a month, quarter, year or all time: today's study, your streak, a calendar of reviews per day, reviews by kind, what's due in the coming days, cards by state, and charts of intervals, recall chance, difficulty and stability, with retention for young and mature cards. Hover a column for its numbers, or turn on <b>Show as tables</b>.</p>
+          <p>Run <b>Flashcard statistics</b> (or <b>Statistics</b> on the deck list) for one deck, all of them or the cards a search finds, over a month, quarter, year or all time: today's study, your streak, a calendar of reviews per day, reviews by kind, what's due in the coming days, cards by state, and charts of intervals, recall chance, difficulty and stability, with retention for young and mature cards. Hover a column for its numbers, or turn on <b>Show as tables</b>.</p>
           <figure>
             <img src="../screenshots/flashcards-stats.png" alt="Flashcard statistics with today's numbers, a review calendar and charts" width="1360" height="860" loading="lazy" />
             <figcaption>Flashcard statistics.</figcaption>
@@ -372,9 +412,18 @@
             <img src="../screenshots/flashcards-generate.png" alt="Generated flashcards with checkboxes to choose which to add" width="1360" height="860" loading="lazy" />
             <figcaption>Choosing which generated cards to keep.</figcaption>
           </figure>
-          <h3 id="cards-cli">From an AI app or the terminal</h3>
+          <h3 id="anki">Importing from and exporting to Anki</h3>
+          <p>Run <b>Import flashcards</b> (in the File menu, the command palette, or <b>Import</b> on the deck list) and choose an Anki deck (<code>.apkg</code>), a whole collection (<code>.colpkg</code>), or a CSV or text file. Basic, reversed and cloze cards become card lines, one note per deck (and per set of tags) in an <b>Anki</b> folder; other note types become a note each, with a card type made from their templates and styling. Pictures and sounds go to <code>Attachments/Anki</code>, MathJax becomes <code>$…$</code>, and with <b>Bring review history and due dates</b> on, past reviews, suspensions, flags and the order of new cards come too, so cards are due when Anki would have shown them. Importing the same file again skips what's already there.</p>
+          <p>Basalt reads the package Anki makes when <b>Support older Anki versions</b> is ticked in its export dialog; for a file without it, Basalt says so and asks you to export again with the box ticked. CSV files can use Anki's header lines (<code>#separator:tab</code>, <code>#deck:</code>, <code>#tags:</code>, <code>#notetype:</code>, <code>#deck column:3</code>…); without them the separator is guessed and each row is a front and a back.</p>
+          <figure>
+            <img src="../screenshots/flashcards-import.png" alt="The Import flashcards dialog with a chosen file and options" width="1360" height="860" loading="lazy" />
+            <figcaption>Importing a deck.</figcaption>
+          </figure>
+          <p><b>Export flashcards</b> writes every card, one deck or the cards a search finds as an Anki deck (<code>.apkg</code>, which Anki, AnkiDroid and AnkiMobile import, with or without review history and with pictures and sounds), or as tab-separated text with Anki's header lines. Image occlusion cards stay in Basalt.</p>
+          <h3 id="cards-cli">From an AI app, a plugin or the terminal</h3>
           <p>Connected AI apps get <code>cards_due</code>, <code>review_stats</code> and <code>card_history</code> to see how your study is going, and <code>create_cards</code> to add cards to a note (see <a href="#mcp-tools">What the AI app can do</a>). They can't answer cards for you.</p>
-          <p>The <code>basalt</code> command line has <code>basalt cards list [search]</code>, <code>basalt cards due</code>, <code>basalt cards stats</code> and <code>basalt cards add &lt;note&gt; "Question :: Answer"</code>, each with <code>--deck</code> and <code>--json</code>. <code>basalt review</code> studies in the terminal: Enter shows the answer, then <kbd>1</kbd>–<kbd>4</kbd> (Enter alone is Good), <kbd>u</kbd> undoes and <kbd>q</kbd> quits. It keeps its own review log, under an id it saves in <code>~/.config/basalt/device-id</code> (or <code>$XDG_CONFIG_HOME</code>).</p>
+          <p>Plugins can read cards with <code>basalt.cards.list</code>, <code>due</code> and <code>stats</code>, add them with <code>cards.add</code>, and hear each answer with <code>on('card-answered')</code> (see <a href="#plugins">Plugins</a>).</p>
+          <p>The <code>basalt</code> command line has <code>basalt cards list [search]</code>, <code>basalt cards due</code>, <code>basalt cards stats</code> and <code>basalt cards add &lt;note&gt; "Question :: Answer"</code>, each with <code>--deck</code> and <code>--json</code>. <code>basalt cards import deck.apkg</code> imports (<code>--folder</code>, <code>--notes</code>, <code>--no-scheduling</code>, <code>--keep-duplicates</code>), and <code>basalt cards export deck.apkg</code> or <code>cards.txt</code> exports (<code>--deck</code>, <code>--query</code>, <code>--no-scheduling</code>). <code>basalt review</code> studies in the terminal: Enter shows the answer, then <kbd>1</kbd>–<kbd>4</kbd> (Enter alone is Good), <kbd>u</kbd> undoes and <kbd>q</kbd> quits. It keeps its own review log, under an id it saves in <code>~/.config/basalt/device-id</code> (or <code>$XDG_CONFIG_HOME</code>).</p>
         </section>
 
         <!-- ───────────────────────────── AI agent ───────────────────────────── -->
@@ -650,7 +699,7 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
   "main": "main.js",
   "panel": "panel.html"
 }</code></pre>
-          <p>The SDK covers commands (<code>commands.add</code>), toasts and status text (<code>ui.toast</code>, <code>ui.status</code>), note events (<code>on('note-open')</code>), reading (<code>notes.active</code>, <code>list</code>, <code>read</code>, <code>search</code>, <code>open</code>) and writing (<code>notes.create</code>, <code>write</code>, <code>append</code>, <code>editor.insert</code>). The full reference is in <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/blob/main/docs/plugins.md">docs/plugins.md</a>, with a complete <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/tree/main/examples/plugins/word-goal">example plugin</a>.</p>
+          <p>The SDK covers commands (<code>commands.add</code>), toasts and status text (<code>ui.toast</code>, <code>ui.status</code>), note events (<code>on('note-open')</code>), reading (<code>notes.active</code>, <code>list</code>, <code>read</code>, <code>search</code>, <code>open</code>), writing (<code>notes.create</code>, <code>write</code>, <code>append</code>, <code>editor.insert</code>) and flashcards (<code>cards.list</code>, <code>due</code>, <code>stats</code> and <code>add</code>, and <code>on('card-answered')</code>). The full reference is in <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/blob/main/docs/plugins.md">docs/plugins.md</a>, with a complete <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/tree/main/examples/plugins/word-goal">example plugin</a>.</p>
         </section>
 
         <!-- ───────────────────────────── Settings ───────────────────────────── -->

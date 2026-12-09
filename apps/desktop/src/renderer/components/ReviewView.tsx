@@ -3,9 +3,10 @@ import { Button, EmptyState, Kbd } from '@basalt/ui';
 import { FLAGS, formatInterval, type DeckNode, type FlagNumber, type ReviewRating, type StudySession, type StudyStep } from '@basalt/core/browser';
 import { api, createNote, errorToast, openCards, openLink, openPath, openStats, showCardInfo } from '../lib/actions';
 import { formatHotkey } from '../lib/commands';
-import { hydrate, renderNoteHtml } from '../lib/render';
-import { getState, setState, toast } from '../lib/store';
+import { cardAnswered } from '../lib/plugins';
+import { getState, setState, toast, useStore } from '../lib/store';
 import { CustomStudyDialog, DeckOptionsDialog, SessionDialog } from './ReviewDialogs';
+import { StudyFace, stopSounds } from './StudyFace';
 
 const RATINGS: { r: ReviewRating; label: string }[] = [
   { r: 1, label: 'Again' },
@@ -32,29 +33,6 @@ Red, yellow and blue
 
 Hide words with clozes: {{c1::Canberra}} is the capital of {{c2::Australia}}.
 `;
-
-/** Markdown rendered like a note, with links that open. */
-function CardFace({ markdown, notePath, className }: { markdown: string; notePath: string; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!ref.current) return;
-    ref.current.innerHTML = renderNoteHtml(markdown, notePath);
-    void hydrate(ref.current, notePath);
-  }, [markdown, notePath]);
-  return (
-    <div
-      ref={ref}
-      className={`prose card-face ${className ?? ''}`}
-      onClick={(e) => {
-        const link = (e.target as HTMLElement).closest<HTMLElement>('a[data-target], a[data-external]');
-        if (!link) return;
-        e.preventDefault();
-        if (link.dataset.external) void api().app.openExternal(link.dataset.external);
-        else void openLink(link.dataset.target ?? '', link.dataset.subpath || undefined, notePath, { newTab: true });
-      }}
-    />
-  );
-}
 
 function Counts({ c, active }: { c: { new: number; learn: number; due: number }; active?: 'new' | 'learn' | 'due' }) {
   return (
@@ -132,6 +110,7 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
   const [done, setDone] = useState(0);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [replay, setReplay] = useState(0);
   const shownAt = useRef(Date.now());
   const [shownSince, setShownSince] = useState(Date.now());
   const studying = source !== null;
@@ -142,8 +121,10 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
   }, []);
   const loadNext = useCallback(async (src: NonNullable<typeof source>) => {
     const s = 'session' in src ? await api().review.sessionNext(src.session.id) : await api().review.next(src.deck);
+    stopSounds();
     setStep(s);
     setRevealed(false);
+    setReplay(0);
     shownAt.current = Date.now();
     setShownSince(shownAt.current);
     if (s.card) setState({ focusCard: s.card.card.id });
@@ -155,6 +136,18 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
       loadDecks();
     });
   }, [loadDecks]);
+
+  // Another view asked for the deck list (after an import, say).
+  const wantDeck = useStore((s) => s.reviewDeck);
+  useEffect(() => {
+    if (wantDeck === null) return;
+    stopSounds();
+    setSource(null);
+    setStep(null);
+    setDeck(wantDeck || null);
+    loadDecks();
+    setState({ reviewDeck: null });
+  }, [wantDeck, loadDecks]);
 
   // While nothing is due, look again now and then: learning cards come due within minutes.
   useEffect(() => {
@@ -185,8 +178,8 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
     setBusy(true);
     try {
       const ms = Date.now() - shownAt.current;
-      if ('session' in source) await api().review.sessionAnswer(source.session.id, card.card.id, r, ms);
-      else await api().review.answer(card.card.id, r, ms);
+      const stable = 'session' in source ? await api().review.sessionAnswer(source.session.id, card.card.id, r, ms) : await api().review.answer(card.card.id, r, ms);
+      cardAnswered(stable, r, ms);
       setDone((n) => n + 1);
       await loadNext(source);
     } catch (e) {
@@ -196,10 +189,12 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
     }
   };
 
-  const act = async (kind: 'bury' | 'suspend') => {
+  const act = async (kind: 'bury' | 'suspend', wholeNote = false) => {
     if (!card || !source) return;
-    await api().review[kind](card.card.id);
-    toast({ tone: 'neutral', title: kind === 'bury' ? 'Buried until tomorrow' : 'Card suspended', body: 'Undo with U.' }, 2500);
+    const ids = wholeNote ? await api().review.noteCards(card.card.id) : [card.card.id];
+    await api().review[kind](ids);
+    const what = wholeNote ? `${ids.length} card${ids.length === 1 ? '' : 's'} from this note` : 'Card';
+    toast({ tone: 'neutral', title: kind === 'bury' ? `${what} buried until tomorrow` : `${what} suspended`, body: 'Undo with U.' }, 2500);
     await loadNext(source);
   };
 
@@ -227,8 +222,8 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
 
   const openSource = () => card && openPath(card.card.notePath, { newTab: true, line: card.card.line });
 
-  // Keyboard: Space shows the answer (or answers Good), 1–4 answer, U undoes, - buries, @ suspends, E opens the note,
-  // * marks, I shows card info, Mod+1–6 flags.
+  // Keyboard: Space shows the answer (or answers Good), 1–4 answer, U undoes, - buries, @ suspends (= and ! for the
+  // whole note), E opens the note, * marks, I shows card info, R replays sounds, Mod+1–6 flags.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
     if (!studying || dialog) return;
@@ -259,6 +254,9 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
     } else if (e.key === 'u' || e.key === 'U') void undo();
     else if (e.key === '-') void act('bury');
     else if (e.key === '@') void act('suspend');
+    else if (e.key === '=') void act('bury', true);
+    else if (e.key === '!') void act('suspend', true);
+    else if ((e.key === 'r' || e.key === 'R') && card) setReplay((n) => n + 1);
     else if (e.key === '*') void mark();
     else if ((e.key === 'i' || e.key === 'I') && card) showCardInfo(card.card.id);
     else if (e.key === 'e' || e.key === 'E') openSource();
@@ -322,7 +320,11 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
             </Button>
           }
         >
-          Tag a note <code>#cards</code> and write cards in it: <code>Question :: Answer</code>, or clozes like <code>{'{{c1::hidden}}'}</code>. Or open a note and run “Generate flashcards from this note”.
+          Tag a note <code>#cards</code> and write cards in it: <code>Question :: Answer</code>, or clozes like <code>{'{{c1::hidden}}'}</code>. Or open a note and run “Generate flashcards from this note”, or{' '}
+          <button type="button" className="link-button" onClick={() => setState({ cardsTransfer: { mode: 'import' } })}>
+            import an Anki deck
+          </button>
+          .
         </EmptyState>
       </div>
     );
@@ -344,6 +346,12 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
               </Button>
               <Button size="sm" variant="quiet" icon="comb" onClick={() => openStats()}>
                 Statistics
+              </Button>
+              <Button size="sm" variant="quiet" icon="new-note" onClick={() => setState({ cardsTransfer: { mode: 'import' } })}>
+                Import
+              </Button>
+              <Button size="sm" variant="quiet" icon="external" onClick={() => setState({ cardsTransfer: { mode: 'export', query: deck ? `deck:"${deck}"` : undefined } })}>
+                Export
               </Button>
             </span>
           </header>
@@ -467,13 +475,7 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
                 {card.marked ? <span className="state-chip marked">Marked</span> : null}
                 {card.showTimer ? <Timer since={shownSince} max={card.maxAnswerSecs} /> : null}
               </div>
-              <CardFace markdown={card.card.front} notePath={card.card.notePath} className="card-front" />
-              {revealed ? (
-                <>
-                  <hr className="card-divider" />
-                  <CardFace markdown={card.card.back} notePath={card.card.notePath} className="card-back" />
-                </>
-              ) : null}
+              <StudyFace card={card} revealed={revealed} onReveal={() => setRevealed(true)} replay={replay} />
             </article>
             <footer className="study-foot">
               {revealed ? (
@@ -498,6 +500,14 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
                 <button className="link-btn" onClick={() => showCardInfo(card.card.id)}>
                   Card info <Kbd>I</Kbd>
                 </button>
+                {card.card.occlusion ? (
+                  <button
+                    className="link-btn"
+                    onClick={() => setState({ occlusion: { path: card.card.notePath, line: card.card.line, endLine: card.card.endLine, data: card.card.occlusion!.data } })}
+                  >
+                    Edit masks
+                  </button>
+                ) : null}
                 <button className="link-btn" onClick={() => void mark()}>
                   {card.marked ? 'Unmark' : 'Mark'} <Kbd>*</Kbd>
                 </button>

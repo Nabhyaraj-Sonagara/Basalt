@@ -145,6 +145,14 @@ export function PresetFields({ p, set }: { p: ReviewPreset; set: (patch: Partial
           <Toggle checked={p.showTimer} label="Show a timer" onChange={(v) => set({ showTimer: v })} />
         </SettingRow>
       </SettingsGroup>
+      <SettingsGroup title="Audio">
+        <SettingRow label="Play sounds automatically" description="Play a card's sounds and read marked text aloud when each side appears. Press R to play them again.">
+          <Toggle checked={p.autoplay} label="Play sounds automatically" onChange={(v) => set({ autoplay: v })} />
+        </SettingRow>
+        <SettingRow label="Replay the question with the answer" description="When you press R on the answer, play the question's sounds first.">
+          <Toggle checked={p.replayQuestion} label="Replay the question with the answer" onChange={(v) => set({ replayQuestion: v })} />
+        </SettingRow>
+      </SettingsGroup>
     </>
   );
 }

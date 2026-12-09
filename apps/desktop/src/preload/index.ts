@@ -41,7 +41,7 @@ const api: BasaltApi = {
   plugins: group('plugins', ['list', 'install', 'remove', 'reveal']) as unknown as BasaltApi['plugins'],
   connect: group('connect', ['status', 'add', 'remove', 'launchCommand']) as unknown as BasaltApi['connect'],
   review: {
-    ...(group('review', ['decks', 'next', 'answer', 'undo', 'bury', 'suspend', 'unsuspend', 'unbury', 'flag', 'setDue', 'forget', 'reposition', 'mark', 'changeDeck', 'cardInfo', 'rows', 'stats', 'sessions', 'saveSession', 'deleteSession', 'rebuildSession', 'sessionNext', 'sessionAnswer', 'customStudy', 'addCards']) as unknown as Omit<BasaltApi['review'], 'onChange'>),
+    ...(group('review', ['decks', 'next', 'answer', 'undo', 'noteCards', 'bury', 'suspend', 'unsuspend', 'unbury', 'flag', 'setDue', 'forget', 'reposition', 'mark', 'changeDeck', 'cardInfo', 'rows', 'stats', 'sessions', 'saveSession', 'deleteSession', 'rebuildSession', 'sessionNext', 'sessionAnswer', 'customStudy', 'addCards', 'pickImport', 'importFile', 'exportCards', 'findReplace', 'duplicates', 'duplicatesOf', 'checkMedia', 'emptyCards']) as unknown as Omit<BasaltApi['review'], 'onChange'>),
     onChange: (cb) => subscribe('review:change', cb),
   },
   ai: {

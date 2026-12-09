@@ -750,3 +750,66 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
 .generated-front { font: var(--type-ui-strong); color: var(--ink); }
 .generated-back { font: var(--type-ui); color: var(--ink-muted); }
 .dialog-field > .bs-select select { width: 100%; height: 34px; }
+
+/* ---------- flashcards: card types, typed answers, image occlusion ---------- */
+.card-frame { text-align: inherit; }
+.card-frame hr#answer, .card-frame hr { border: 0; border-top: 1px solid var(--line); margin: var(--space-6) 0; }
+.template-error { font: var(--type-caption); color: var(--ember); }
+.card-face a.hint { font: var(--type-ui); color: var(--link); text-decoration: underline dotted; }
+.card-face .hint-body { margin-top: var(--space-2); }
+.type-answer-input {
+  display: block; width: min(100%, 420px); margin: var(--space-4) auto 0; height: 38px; padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink);
+  font: var(--type-prose); text-align: center;
+}
+.type-answer-input:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-ring); }
+.type-answer { display: inline-flex; flex-direction: column; align-items: center; gap: var(--space-1); margin-top: var(--space-3); font: var(--type-code); font-size: 1.05em; }
+.type-answer .typeGood { background: var(--moss-soft); color: var(--ink); border-radius: var(--radius-xs); }
+.type-answer .typeBad { background: var(--ember-soft); color: var(--ink); text-decoration: line-through; border-radius: var(--radius-xs); }
+.type-answer .typeMissed { background: var(--surface-sunken); color: var(--ink); box-shadow: inset 0 -2px 0 var(--ember); border-radius: var(--radius-xs); }
+.type-arrow { color: var(--ink-faint); font: var(--type-caption); }
+.io { margin: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.io-stage { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+.io-image { display: block; max-width: 100%; max-height: 60vh; border-radius: var(--radius-sm); user-select: none; }
+.io-masks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.io-masks .io-mask { fill: var(--stone); stroke: var(--stone-ink); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.io-masks .io-target { fill: var(--honey); stroke: var(--honey-text); }
+.io-masks .io-reveal { fill: transparent; stroke: var(--honey-text); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.io-label { font: var(--type-ui-strong); color: var(--ink); line-height: 1.4; }
+.dialog-occlusion { width: min(920px, calc(100vw - 48px)); }
+.dialog-occlusion .io-picture { flex: 2; }
+.dialog-occlusion .io-upload { align-self: flex-end; }
+.io-toolbar { display: flex; align-items: center; gap: var(--space-1); margin: var(--space-3) 0 var(--space-2); flex-wrap: wrap; }
+.io-tool { display: inline-flex; align-items: center; gap: var(--space-2); height: 30px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: var(--type-ui); cursor: pointer; transition: background var(--duration-fast) var(--ease-settle); }
+.io-tool:hover { background: var(--surface-hover); }
+.io-tool.on { background: var(--honey-soft); border-color: var(--honey); }
+.io-tool kbd { font: var(--type-caption); color: var(--ink-faint); }
+.io-spacer { flex: 1; }
+.io-editor { display: flex; justify-content: center; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-sunken); max-height: 56vh; overflow: auto; }
+.io-edit { touch-action: none; }
+.io-edit.tool-rect, .io-edit.tool-ellipse, .io-edit.tool-polygon { cursor: crosshair; }
+.io-edit.tool-select .io-mask { cursor: move; }
+.io-edit .io-mask { fill: color-mix(in oklab, var(--honey) 55%, transparent); stroke: var(--honey-text); }
+.io-edit .io-selected { fill: color-mix(in oklab, var(--honey) 80%, transparent); stroke: var(--ink); stroke-width: 2.5px; stroke-dasharray: 4 3; }
+.io-edit .io-draft { fill: color-mix(in oklab, var(--honey) 35%, transparent); stroke-dasharray: 3 3; }
+.io-point { fill: var(--surface); stroke: var(--honey-text); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.io-foot { align-items: flex-end; margin-top: var(--space-3); }
+.io-help { font: var(--type-caption); color: var(--ink-muted); margin: 0; flex: 1; }
+.io-count { font: var(--type-caption); color: var(--ink-muted); margin-right: auto; }
+
+/* ---------- flashcards: import and export ---------- */
+.link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--honey-text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.link-button:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
+.dialog-cards-transfer .import-file { align-items: center; }
+.dialog-cards-transfer .import-file-name { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.import-summary { margin: 0 0 var(--space-3); padding-left: var(--space-4); display: grid; gap: var(--space-1); color: var(--ink); }
+.import-warning { margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--ember-soft); color: var(--ink); }
+
+/* ---------- flashcards: card tools ---------- */
+.dialog-card-tools h3 { margin: var(--space-3) 0 var(--space-1); font: var(--type-label); color: var(--ink-muted); }
+.tool-list { margin: 0 0 var(--space-2); padding-left: var(--space-4); max-height: 320px; overflow: auto; display: grid; gap: var(--space-1); }
+.tool-list ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); display: grid; gap: 2px; }
+.tool-result { margin: 0 0 var(--space-2); color: var(--ink); }
+.tool-place { text-align: left; }
+.cm-card-duplicate { text-decoration: underline wavy var(--ember); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.stats-search { min-width: 200px; }

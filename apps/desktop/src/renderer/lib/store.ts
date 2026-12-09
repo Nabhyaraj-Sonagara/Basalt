@@ -1,5 +1,5 @@
 import { useRef, useSyncExternalStore } from 'react';
-import { LinkResolver, extOf, isNote } from '@basalt/core/browser';
+import { LinkResolver, extOf, isNote, type Occlusion } from '@basalt/core/browser';
 import type { HiveSnapshot, NoteSummary, PluginInfo, PluginPermission } from '../../shared/api';
 
 export type ViewKind = 'note' | 'page' | 'canvas' | 'comb' | 'image' | 'pdf' | 'file' | 'empty' | 'search' | 'table' | 'review' | 'cards' | 'stats';
@@ -83,6 +83,12 @@ export interface State {
   focusCard: string | null;
   /** Open the Generate flashcards dialog for a note (and selection). */
   generateCards: { path: string; selection?: string } | null;
+  /** The image occlusion editor: for a note (or a new one), or editing a block at lines line–endLine. */
+  occlusion: { path?: string; line?: number; endLine?: number; data?: Occlusion } | null;
+  /** The Anki import or export dialog; export can start from a deck or search. */
+  cardsTransfer: { mode: 'import' } | { mode: 'export'; query?: string } | null;
+  /** Asks the Review tab to show its deck list with this deck chosen (`''` for none). */
+  reviewDeck: string | null;
   toasts: Toast[];
   prompt: PromptState | null;
   bookmarks: Bookmark[];
@@ -141,6 +147,9 @@ let state: State = {
   illustrate: null,
   focusCard: null,
   generateCards: null,
+  occlusion: null,
+  cardsTransfer: null,
+  reviewDeck: null,
   toasts: [],
   prompt: null,
   bookmarks: [],

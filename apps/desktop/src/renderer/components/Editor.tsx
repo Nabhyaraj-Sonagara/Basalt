@@ -5,6 +5,7 @@ import { baseExtensions, livePreview, modeCompartment } from '../editor/setup';
 import { api, errorToast, openLink, showSearch } from '../lib/actions';
 import { getState, setState, useStore } from '../lib/store';
 import { refreshEffect } from '../editor/livePreview';
+import { cardDuplicates } from '../editor/cardDuplicates';
 import { splitFrontmatter } from '@basalt/core/browser';
 
 const views = new Map<string, EditorView>();
@@ -77,6 +78,11 @@ export function Editor({ tabId, path, mode, line, focus }: Props) {
             !!settings?.spellcheck,
             null,
           ),
+          cardDuplicates({
+            sourcePath: () => pathRef.current,
+            scope: () => getState().hive?.info.settings.review?.scope ?? 'tagged',
+            check: (p, items) => (getState().hive ? api().review.duplicatesOf(p, items) : Promise.resolve([])),
+          }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged) {
               if (pendingSave.current != null) clearTimeout(pendingSave.current);

@@ -9,8 +9,24 @@
 // first reviewed. Until then it has a provisional id hashed from its note and text.
 import { maskNonContent, splitFrontmatter } from './parse';
 import { dirOf } from './resolve';
+import { builtinCardType, noteFields, renderTemplate, stripHtml, templateCards, type CardType } from './card-types';
+import { occlusionGroups, occlusionLabel, parseOcclusion, type Occlusion } from './occlusion';
 
-export type CardKind = 'basic' | 'reverse' | 'cloze';
+export type CardKind = 'basic' | 'reverse' | 'cloze' | 'template' | 'occlusion';
+
+/** Where a card's stable id is written: at the end of its line, on a line after its block, or in the note's properties. */
+export type CardIdPlace = 'line' | 'after' | 'frontmatter';
+
+export interface TemplateCardData {
+  /** Card type name. */
+  type: string;
+  /** Template name (`Card 1`, …). */
+  name: string;
+  ord: number;
+  cloze?: number;
+  /** Field values, Markdown. */
+  fields: Record<string, string>;
+}
 
 export interface CardRecord {
   /** Stable id (`c-x7k2ab`, `c-x7k2ab/r`, `c-x7k2ab/c2`) or provisional (`h-…`). */
@@ -34,6 +50,12 @@ export interface CardRecord {
   /** The block id on the card's source, if it has one. */
   blockId?: string;
   provisional: boolean;
+  /** Where the stable id goes (default: the end of `endLine`). */
+  idAt?: CardIdPlace;
+  /** Cards made by a card type. */
+  template?: TemplateCardData;
+  /** Image occlusion cards: the block and the group of shapes this card asks about. */
+  occlusion?: { data: Occlusion; group: number };
 }
 
 export interface CardNoteInfo {
@@ -46,6 +68,7 @@ export const DEFAULT_DECK = 'Default';
 /** Whether a note's cards count: tagged #cards (or #cards/…), or `cards: true`, or scope 'all'. */
 export function isCardNote(meta: CardNoteInfo, scope: 'tagged' | 'all' = 'tagged'): boolean {
   if (scope === 'all') return true;
+  if (typeof meta.frontmatter.cardtype === 'string' && meta.frontmatter.cardtype.trim()) return true;
   const fm = meta.frontmatter.cards;
   if (fm === true || fm === 'true') return true;
   return meta.tags.some((t) => t.toLowerCase() === 'cards' || t.toLowerCase().startsWith('cards/'));
@@ -250,9 +273,14 @@ function findSeparator(masked: string): { at: number; len: 2 | 3 } | null {
  * Finds the cards in a note. Code blocks, comments and math blocks are skipped.
  * Pass `deck` to override the deck (otherwise it comes from the note's frontmatter or folder).
  */
-export function parseCards(text: string, notePath: string, opts: { deck?: string } = {}): CardRecord[] {
+export function parseCards(text: string, notePath: string, opts: { deck?: string; cardType?: (name: string) => CardType | undefined } = {}): CardRecord[] {
   const fm = splitFrontmatter(text);
   const deck = opts.deck ?? deckOf(notePath, fm.frontmatter ?? {});
+  const typeName = fm.frontmatter?.cardtype ?? fm.frontmatter?.['card-type'];
+  if (typeof typeName === 'string' && typeName.trim()) {
+    const type = opts.cardType?.(typeName.trim()) ?? builtinCardType(typeName);
+    return type ? templateNoteCards(text, notePath, deck, type, fm.frontmatter ?? {}) : [];
+  }
   const masked = maskNonContent(text, fm.bodyStart).split('\n');
   const lines = text.split('\n');
   const cards: CardRecord[] = [];
@@ -268,6 +296,29 @@ export function parseCards(text: string, notePath: string, opts: { deck?: string
   };
 
   const used = new Set<number>();
+  // Image occlusion blocks: ```occlusion … ``` with an optional `^id` line after.
+  for (let i = 0; i < lines.length; i++) {
+    const open = /^(`{3,}|~{3,})\s*occlusion\s*$/.exec(lines[i].replace(/\r$/, ''));
+    if (!open) continue;
+    let close = i + 1;
+    while (close < lines.length && !new RegExp(`^${open[1][0] === '`' ? '`' : '~'}{${open[1].length},}\\s*$`).test(lines[close].replace(/\r$/, ''))) close++;
+    if (close >= lines.length) break;
+    const body = lines.slice(i + 1, close).join('\n');
+    const data = parseOcclusion(body);
+    const idLine = /^\^([A-Za-z0-9-]+)\s*$/.exec(lines[close + 1] ?? '');
+    if (data) {
+      let { key, provisional } = cardKey(notePath, idLine?.[1], body);
+      const n = (seen.get(key) ?? 0) + 1;
+      seen.set(key, n);
+      if (n > 1) key = `${key}-${n}`;
+      for (const g of occlusionGroups(data)) {
+        const label = occlusionLabel(data, g);
+        cards.push({ id: `${key}/o${g}`, key, notePath, line: i, endLine: close, kind: 'occlusion', ord: g, front: `Image occlusion: ${label}?`, back: label, deck, blockId: idLine?.[1], provisional, idAt: 'after', occlusion: { data, group: g } });
+      }
+    }
+    for (let k = i; k <= close + (idLine ? 1 : 0); k++) used.add(k);
+    i = close;
+  }
   // Multi-line cards: a paragraph, a line with only ? or ??, then the answer up to a blank line.
   for (let i = 0; i < lines.length; i++) {
     const sep = masked[i]?.trim();
@@ -316,6 +367,48 @@ export function parseCards(text: string, notePath: string, opts: { deck?: string
     ]);
   }
   return cards.sort((a, b) => a.line - b.line || a.ord - b.ord);
+}
+
+/** Cards made by a card type from a note's fields (one note, one card per template or cloze). */
+function templateNoteCards(text: string, notePath: string, deck: string, type: CardType, frontmatter: Record<string, unknown>): CardRecord[] {
+  const fields = noteFields(text, type);
+  const rawId = frontmatter['card-id'];
+  const blockId = typeof rawId === 'string' && /^c-[a-z0-9]+$/i.test(rawId.trim()) ? rawId.trim() : undefined;
+  const { key, provisional } = cardKey(notePath, blockId, `${type.name}\n${JSON.stringify(fields)}`);
+  const tags = Array.isArray(frontmatter.tags) ? frontmatter.tags.map(String) : typeof frontmatter.tags === 'string' ? frontmatter.tags.split(/[,\s]+/).filter(Boolean) : [];
+  return templateCards(type, fields).map((spec) => {
+    const ctx = { fields, cloze: spec.cloze, card: { template: spec.template.name, type: type.name, deck, tags } };
+    const front = stripHtml(renderTemplate(spec.template.front, { ...ctx, side: 'front' }));
+    const back = stripHtml(renderTemplate(spec.template.back, { ...ctx, side: 'back', frontSide: '' }));
+    const id = spec.cloze ? `${key}/c${spec.cloze}` : spec.ord ? `${key}/t${spec.ord}` : key;
+    return {
+      id,
+      key,
+      notePath,
+      line: 0,
+      endLine: 0,
+      kind: 'template' as const,
+      ord: spec.ord,
+      front,
+      back,
+      deck,
+      blockId,
+      provisional,
+      idAt: 'frontmatter' as const,
+      template: { type: type.name, name: spec.template.name, ord: spec.ord, cloze: spec.cloze, fields },
+    };
+  });
+}
+
+/** Writes a stable id for a card where its kind keeps it. */
+export function writeCardId(text: string, card: Pick<CardRecord, 'endLine' | 'idAt'>, id: string, setProps: (text: string, changes: Record<string, unknown>) => string): string {
+  if (card.idAt === 'frontmatter') return setProps(text, { 'card-id': id });
+  if (card.idAt === 'after') {
+    const lines = text.split('\n');
+    lines.splice(card.endLine + 1, 0, `^${id}`);
+    return lines.join('\n');
+  }
+  return writeBlockId(text, card.endLine, id);
 }
 
 /** Adds ` ^id` to the end of line `line` (0-based) of `text`. */

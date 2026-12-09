@@ -72,6 +72,10 @@ export interface ReviewPreset {
   /** Answers longer than this count as this long. */
   maxAnswerSecs: number;
   showTimer: boolean;
+  /** Play a card's sounds and read its text aloud when it is shown. */
+  autoplay: boolean;
+  /** When replaying the answer side, play the question's sounds too. */
+  replayQuestion: boolean;
 }
 
 export interface NamedPreset extends ReviewPreset {
@@ -132,6 +136,8 @@ export const DEFAULT_PRESET: ReviewPreset = {
   leechAction: 'tag',
   maxAnswerSecs: 60,
   showTimer: false,
+  autoplay: true,
+  replayQuestion: true,
 };
 
 export const DEFAULT_REVIEW_SETTINGS: ReviewSettings = {
@@ -418,6 +424,10 @@ export interface StudyCard {
   /** Seconds after which the answer time stops counting, and whether to show a timer. */
   maxAnswerSecs: number;
   showTimer: boolean;
+  autoplay: boolean;
+  replayQuestion: boolean;
+  /** For cards a card type makes: the templates and styling to draw them with, and the note's tags. */
+  face?: { front: string; back: string; css: string; tags: string[] };
 }
 
 export interface StudyStep {

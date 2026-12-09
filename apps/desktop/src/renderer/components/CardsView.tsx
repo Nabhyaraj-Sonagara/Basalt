@@ -3,6 +3,7 @@ import { Button, EmptyState, SearchField, Select } from '@basalt/ui';
 import { FLAGS, formatInterval, type CardRow, type FlagNumber } from '@basalt/core/browser';
 import { api, errorToast, openPath, scheduleWorkspaceSave, showCardInfo } from '../lib/actions';
 import { setState, toast, updateTab, useStore, type Tab } from '../lib/store';
+import { CARD_TOOLS, CardToolsDialog, type CardTool } from './CardToolsDialog';
 
 /** Card text without Markdown and cloze markup, for one table cell. */
 export function plainCard(md: string): string {
@@ -72,6 +73,7 @@ export function CardsView({ tab, paneId }: { tab: Tab; paneId: string }) {
   const [rows, setRows] = useState<CardRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState(tab.query ?? '');
+  const [tool, setTool] = useState<CardTool | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'note', desc: false });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [version, setVersion] = useState(0);
@@ -168,7 +170,9 @@ export function CardsView({ tab, paneId }: { tab: Tab; paneId: string }) {
           }}
         />
         <span className="muted">{plural(rows.length)}</span>
+        <Select aria-label="Card tools" value="" onChange={(e) => e.target.value && setTool(e.target.value as CardTool)} options={[{ value: '', label: 'Tools…' }, ...CARD_TOOLS]} />
       </div>
+      {tool ? <CardToolsDialog tool={tool} query={query} onClose={() => setTool(null)} /> : null}
       {chosen.length ? (
         <div className="cards-actions" role="toolbar" aria-label="Selected cards">
           <span className="cards-selected">{plural(chosen.length)} selected</span>

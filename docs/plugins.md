@@ -52,5 +52,10 @@ Plugins run in sandboxed frames with **no internet access** and no access to Bas
 | `notes.write(path, text)` | write | Replaces an existing note. |
 | `notes.append(path, text)` | write | Adds to the end (creates the note if needed). |
 | `editor.insert(text)` | write | Replaces the selection in the open note. |
+| `cards.list(search?)` | read | Flashcards a card search finds (`deck:French is:due`…), up to 2000: `[{ id, path, line, deck, kind, front, back, state, due, interval, reps, lapses, flag, suspended, buried }]`. |
+| `cards.due(deck?)` | read | `{ counts: { new, learn, due }, cards }` for today, for one deck (`A::B`) or all. |
+| `cards.stats({ deck?, search?, range? })` | read | The numbers behind the Statistics tab. `range`: `'month'`, `'quarter'`, `'year'` or `'all'`. |
+| `cards.add(path, lines)` | write | Adds card lines (`"Q :: A"`…) under a Flashcards heading in an existing note and tags it `#cards`; returns its card count. |
+| `on('card-answered', ({ card, rating, ms }) => …)` | read | Called after each answer while studying: the card's id, 1 Again … 4 Easy, and the time taken. |
 
 Paths are relative to the hive, like `Projects/Plan.md` (`.md` is added if there's no extension).

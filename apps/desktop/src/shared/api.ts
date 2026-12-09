@@ -1,7 +1,54 @@
 // The contract between the Electron main process and the renderer.
+import type { DuplicateGroup, EmptyCard, FindReplaceRequest, FindReplaceResult, MediaReport } from '@basalt/core';
+export type { DuplicateGroup, EmptyCard, FindReplaceRequest, FindReplaceResult, MediaReport };
 import type { Backlink, FileEntry, Graph, HiveSettings, SearchResult, TreeNode, UnlinkedMention, QueryRow, NoteQuery, PropertyInfo, DeckNode, ReviewRating, StudyStep, CardInfo, CardRow, CustomStudy, FlagNumber, ReviewStats, StatsRange, StudySession } from '@basalt/core/browser';
 import type { ProviderConfig, ChatMessage, SemanticHit, ProviderKind, ChatImage, IllustrationKind, FlashcardStyle } from '@basalt/ai/types-only';
 export type { ChatImage, IllustrationKind, FlashcardStyle };
+
+/** How an Anki package or CSV file is brought in. */
+export interface CardsImportOptions {
+  /** `lines`: simple cards as lines in one note per deck; `notes`: one note per Anki note. */
+  layout: 'lines' | 'notes';
+  /** Bring review history, suspensions, flags and the order of new cards. */
+  scheduling: boolean;
+  duplicates: 'skip' | 'keep';
+  /** Folder for the imported notes. */
+  folder: string;
+  /** Deck for CSV rows that name none. */
+  deck?: string;
+}
+
+export interface CardsImportSummary {
+  notes: number;
+  cards: number;
+  lines: number;
+  noteFiles: number;
+  cardTypes: string[];
+  media: number;
+  reviews: number;
+  skipped: number;
+  warnings: string[];
+  /** Decks the imported cards are in. */
+  decks: string[];
+}
+
+export interface CardsExportRequest {
+  format: 'apkg' | 'csv';
+  /** A card search; empty for every card. */
+  query: string;
+  scheduling: boolean;
+  /** Suggested file name, without extension. */
+  name: string;
+}
+
+export interface CardsExportResult {
+  path: string;
+  notes: number;
+  cards: number;
+  media: number;
+  /** Cards an Anki package can't hold (image occlusions). */
+  skipped: number;
+}
 
 export interface NoteSummary {
   path: string;
@@ -287,6 +334,8 @@ export interface BasaltApi {
     answer(id: string, rating: ReviewRating, ms?: number): Promise<string>;
     /** Undoes the last answer or action; resolves with the card it applied to. */
     undo(): Promise<string | null>;
+    /** Every card made from the same note as this one. */
+    noteCards(id: string): Promise<string[]>;
     /** Hides a card until tomorrow. */
     bury(id: string | string[]): Promise<void>;
     /** Hides a card until it is unsuspended. */
@@ -319,6 +368,22 @@ export interface BasaltApi {
     customStudy(choice: CustomStudy): Promise<StudySession | null>;
     /** Appends card lines under “## Flashcards” and tags the note #cards if needed; resolves with its card count. */
     addCards(notePath: string, lines: string[]): Promise<number>;
+    /** Replaces text in the cards a search finds (or counts, with `dryRun`). */
+    findReplace(req: FindReplaceRequest): Promise<FindReplaceResult>;
+    /** Notes that share a front, among the cards a search finds. */
+    duplicates(query: string): Promise<DuplicateGroup[]>;
+    /** For each card being written, cards in other notes of its deck with the same front. */
+    duplicatesOf(notePath: string, items: { front: string; deck: string; line: number }[]): Promise<{ line: number; others: { notePath: string; line: number }[] }[]>;
+    /** Missing pictures and sounds, and imported ones nothing uses. */
+    checkMedia(): Promise<MediaReport>;
+    /** Cards with history that their note no longer makes. */
+    emptyCards(): Promise<EmptyCard[]>;
+    /** Asks for an Anki package (.apkg, .colpkg) or a CSV / text file to import. */
+    pickImport(): Promise<{ token: string; name: string; kind: 'package' | 'text' } | null>;
+    /** Imports the file `pickImport` chose. */
+    importFile(token: string, opts: CardsImportOptions): Promise<CardsImportSummary>;
+    /** Writes cards to an Anki package or CSV file the user chooses; null if they cancel. */
+    exportCards(req: CardsExportRequest): Promise<CardsExportResult | null>;
     /** Cards, decks or history changed (an edit, an answer, or a sync from another device). */
     onChange(cb: () => void): () => void;
   };

@@ -137,6 +137,12 @@ export const SDK_JS = `(() => {
       open: (path) => call('notes.open', { path }),
     },
     editor: { insert: (text) => call('editor.insert', { text }) },
+    cards: {
+      list: (query) => call('cards.list', { query: query || '' }),
+      due: (deck) => call('cards.due', { deck: deck || '' }),
+      stats: (opts) => call('cards.stats', opts || {}),
+      add: (path, cards) => call('cards.add', { path, cards: Array.isArray(cards) ? cards : [cards] }),
+    },
     ui: {
       toast: (message, tone) => call('ui.toast', { message, tone }),
       status: (text) => call('ui.status', { text }),

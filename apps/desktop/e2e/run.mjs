@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { deflateSync } from 'node:zlib';
 
 const { _electron: electron } = createRequire(import.meta.url)('playwright');
 const root = resolve(import.meta.dirname, '../../..');
@@ -91,6 +92,7 @@ async function step(name, fn) {
   } catch (e) {
     // First line, plus Playwright's reason when an action kept retrying (covered, moving, hidden…).
     const why = e.message.split('\n').filter((l) => /intercepts pointer|not stable|not visible|outside of the viewport|detached|waiting for/.test(l)).slice(-2).map((l) => l.trim());
+    if (e.code === 'ERR_ASSERTION' && 'actual' in e) why.push(`got ${JSON.stringify(e.actual)?.slice(0, 200)}, wanted ${JSON.stringify(e.expected)?.slice(0, 200)}`);
     results.push(['FAIL', name, [e.message.split('\n')[0], ...why].join(' | ')]);
     await shot(`fail-${name.replace(/\W+/g, '-')}`).catch(() => {});
   }
@@ -900,6 +902,274 @@ await step('flashcards: generate cards from a note with the assistant', async ()
   assert.match(md, /tags:[\s\S]*cards/);
   assert.match(md, /## Flashcards\n\nWhat kind of rock is basalt\? :: Volcanic\n\{\{c1::Iceland\}\} is mostly basalt\.\n$/);
   assert.doesNotMatch(md, /Lava/);
+});
+
+// A small PNG (a soft diagonal gradient with three blocks) for image occlusion.
+function makePng(w, h) {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const c = Buffer.alloc(4);
+    c.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, c]);
+  };
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 3 + 1)] = 0;
+    for (let x = 0; x < w; x++) {
+      const block = [[0.1, 0.15], [0.45, 0.5], [0.72, 0.2]].some(([bx, by]) => x / w > bx && x / w < bx + 0.18 && y / h > by && y / h < by + 0.28);
+      const o = y * (w * 3 + 1) + 1 + x * 3;
+      raw[o] = block ? 70 : 200 - Math.round((x / w) * 60);
+      raw[o + 1] = block ? 90 : 190 - Math.round((y / h) * 40);
+      raw[o + 2] = block ? 110 : 170;
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+await step('flashcards: card types and typed answers', async () => {
+  await clearToasts();
+  mkdirSync(join(hive, 'Card types'), { recursive: true });
+  writeFileSync(
+    join(hive, 'Card types', 'Vocab.md'),
+    '---\nfields: [Word, Meaning, Example]\n---\n## Front\n\n```html\n<div class="word">{{Word}}</div>\n{{type:Meaning}}\n```\n\n## Back\n\n```html\n{{FrontSide}}\n<hr id="answer">\n{{type:Meaning}}\n{{#Example}}<p class="example">{{Example}}</p>{{/Example}}\n```\n\n## Styling\n\n```css\n.card .word { font-size: 2em; letter-spacing: 0.04em; }\n.card .example { font-style: italic; }\n```\n',
+  );
+  mkdirSync(join(hive, 'Words'), { recursive: true });
+  writeFileSync(join(hive, 'Words', 'chat.md'), '---\ncardtype: Vocab\ndeck: Typing\nword: chat\nmeaning: cat\n---\n## Example\n\nLe **chat** dort.\n');
+  await sleep(800);
+  await palette('Study flashcards');
+  const row = page.locator('.deck-row', { hasText: 'Typing' });
+  await row.waitFor();
+  assert.equal((await row.locator('.count-new').textContent()).trim(), '1');
+  await row.click();
+  await page.locator('.deck-overview button', { hasText: 'Study Typing' }).click();
+  const input = page.locator('.card-frame input[data-type-answer]');
+  await input.waitFor();
+  assert.equal(await page.locator('.card-frame .word').textContent(), 'chat');
+  // The card type's styling reaches its own card only.
+  const size = await page.locator('.card-frame .word').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const base = await page.locator('.card-frame').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  assert.ok(size > base * 1.8, `the card type's CSS applies (${size} vs ${base})`);
+  assert.equal(await page.locator('.word').count(), 1);
+  await input.fill('cta');
+  await shot('38-flashcards-type-in');
+  await input.press('Enter');
+  await page.waitForSelector('.answer-buttons');
+  assert.equal(await page.locator('.type-answer .typeBad').count() > 0, true);
+  assert.equal(await page.locator('.type-answer .typeMissed').count() > 0, true);
+  assert.equal(await page.locator('.card-frame .example').textContent(), 'Le chat dort.');
+  assert.equal(await page.locator('.card-frame .example strong').count(), 1, 'fields are Markdown');
+  await shot('39-flashcards-type-in-answer');
+  await page.keyboard.press('4');
+  await page.locator('.study-done').waitFor();
+  assert.match(read('Words/chat.md'), /^card-id: c-[a-z0-9]{6}$/m, 'the id goes in the note’s properties');
+});
+
+await step('flashcards: draw image occlusion cards and study them', async () => {
+  await clearToasts();
+  writeFileSync(join(hive, 'Attachments', 'Map.png'), makePng(480, 300));
+  writeFileSync(join(hive, 'Anatomy.md'), '---\ndeck: Anatomy\n---\n# Anatomy\n\nLabel the blocks.\n');
+  await sleep(800);
+  await page.keyboard.press(`${mod}+O`);
+  await page.keyboard.type('Anatomy');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.note-title')?.value === 'Anatomy');
+  await palette('Add image occlusion cards');
+  const dlg = page.locator('.dialog-occlusion');
+  await dlg.waitFor();
+  await dlg.locator('select[aria-label="Picture"]').selectOption('Attachments/Map.png');
+  const svg = dlg.locator('svg.io-edit');
+  await svg.waitFor();
+  await page.waitForFunction(() => (document.querySelector('.dialog-occlusion .io-image')?.naturalWidth ?? 0) > 0);
+  const box = await svg.boundingBox();
+  const drawAt = async (x0, y0, x1, y1) => {
+    await page.mouse.move(box.x + box.width * x0, box.y + box.height * y0);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * ((x0 + x1) / 2), box.y + box.height * ((y0 + y1) / 2), { steps: 3 });
+    await page.mouse.move(box.x + box.width * x1, box.y + box.height * y1, { steps: 3 });
+    await page.mouse.up();
+  };
+  await drawAt(0.1, 0.15, 0.28, 0.43);
+  await dlg.locator('input[placeholder="Shown on the answer"]').fill('North block');
+  await dlg.locator('.io-tool', { hasText: 'Ellipse' }).click();
+  await drawAt(0.45, 0.5, 0.63, 0.78);
+  // Tools have keys too, once the label box isn't focused.
+  await page.keyboard.press('p');
+  assert.equal(await dlg.locator('.io-tool.on').textContent(), 'Polygon P');
+  for (const [x, y] of [[0.72, 0.2], [0.9, 0.2], [0.81, 0.48]]) await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+  await page.keyboard.press('Enter');
+  assert.equal(await dlg.locator('svg.io-edit .io-mask').count(), 3);
+  assert.equal((await dlg.locator('.io-count').textContent()).trim(), '3 cards');
+  await shot('40-flashcards-occlusion-editor');
+  await dlg.locator('button', { hasText: 'Add 3 cards' }).click();
+  await dlg.waitFor({ state: 'detached' });
+  await sleep(500);
+  const md = read('Anatomy.md');
+  assert.match(md, /tags: \[cards\]/);
+  assert.match(md, /```occlusion\nimage: "Attachments\/Map.png"\nmode: hide-all\nshapes:\n  - \{shape: rect, [^}]*group: 1, label: "North block"\}\n  - \{shape: ellipse, [^}]*group: 2\}\n  - \{shape: polygon, points: \[\[[^}]*group: 3\}\n```/);
+  await palette('Study flashcards');
+  const row = page.locator('.deck-row', { hasText: 'Anatomy' });
+  await row.waitFor();
+  assert.equal((await row.locator('.count-new').textContent()).trim(), '3');
+  await row.click();
+  await page.locator('.deck-overview button', { hasText: 'Study Anatomy' }).click();
+  await page.waitForSelector('.study-card .io-masks');
+  assert.equal(await page.locator('.study-card .io-target').count(), 1);
+  assert.equal(await page.locator('.study-card .io-mask').count(), 3, 'hide-all covers every shape');
+  await shot('41-flashcards-occlusion');
+  await page.keyboard.press('Space');
+  await page.waitForSelector('.study-card .io-reveal');
+  assert.equal(await page.locator('.study-card .io-mask').count(), 2);
+  await page.keyboard.press('3');
+  assert.match(read('Anatomy.md'), /\n```\n\^c-[a-z0-9]{6}\n/, 'the id goes on the line after the block');
+  // Edit masks opens the editor on the block; switching the mode rewrites it in place.
+  await page.waitForSelector('.study-card .io-masks');
+  await page.locator('.study-more button', { hasText: 'Edit masks' }).click();
+  await dlg.waitFor();
+  assert.equal(await dlg.locator('svg.io-edit .io-mask').count(), 3);
+  await dlg.locator('select[aria-label="Cards"]').selectOption('hide-one');
+  await dlg.locator('button', { hasText: /^Save$/ }).click();
+  await dlg.waitFor({ state: 'detached' });
+  await sleep(400);
+  const after = read('Anatomy.md');
+  assert.match(after, /mode: hide-one/);
+  assert.equal(after.match(/```occlusion/g).length, 1);
+  assert.match(after, /\n```\n\^c-[a-z0-9]{6}\n/, 'the id stays');
+});
+
+await step('flashcards: import a CSV deck and export an Anki package', async () => {
+  await clearToasts();
+  const csv = join(base, 'Spanish words.csv');
+  writeFileSync(csv, '#separator:comma\n#deck:Spanish\n#tags:imported\nhola,hello\n"adiós, amigo",goodbye friend\n');
+  await app.evaluate(({ dialog }, f) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] });
+  }, csv);
+  await palette('Import flashcards from Anki');
+  const dlg = page.locator('.dialog-cards-transfer');
+  await dlg.waitFor();
+  await dlg.locator('button', { hasText: 'Choose a file' }).click();
+  await dlg.locator('.import-file-name', { hasText: 'Spanish words.csv' }).waitFor();
+  await shot('42-flashcards-import');
+  await dlg.locator('button', { hasText: /^Import$/ }).click();
+  await dlg.locator('h2', { hasText: 'Imported 2 cards' }).waitFor();
+  const text = await readWhen('Anki/Spanish (imported).md', /hola :: hello/);
+  assert.match(text, /^---\ndeck: Spanish\ntags: \[cards, imported\]\n---/);
+  assert.match(text, /\nhola :: hello \^c-[a-z0-9]+\nadiós, amigo :: goodbye friend \^c-[a-z0-9]+\n/);
+  await dlg.locator('button', { hasText: /^Study$/ }).click();
+  await dlg.waitFor({ state: 'detached' });
+  // Study lands on the imported deck, even though the Review tab was mid-study.
+  await page.locator('.deck-overview h2', { hasText: 'Spanish' }).waitFor();
+  assert.match(await page.locator('.deck-overview').innerText(), /2 cards/);
+
+  const target = join(base, 'Spanish.apkg');
+  await app.evaluate(({ dialog }, f) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: f });
+  }, target);
+  await page.locator('.review-links button', { hasText: 'Export' }).click();
+  await dlg.waitFor();
+  await dlg.locator('select[aria-label="Cards"]').selectOption('deck:Spanish');
+  await dlg.locator('button', { hasText: 'Export…' }).click();
+  await page.locator('.bs-toast', { hasText: 'Exported 2 cards to Spanish.apkg' }).waitFor();
+  assert.equal(readFileSync(target).subarray(0, 2).toString(), 'PK', 'an Anki package is a zip file');
+});
+
+await step('plugins: read cards and hear about answers', async () => {
+  await clearToasts();
+  const dir = join(hive, '.basalt/plugins/e2e-cards');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ id: 'e2e-cards', name: 'E2E cards', version: '0.1.0', permissions: ['read'] }));
+  writeFileSync(
+    join(dir, 'main.js'),
+    `basalt.commands.add({ id: 'count', name: 'Count Spanish cards' }, async () => {
+  const all = await basalt.cards.list('deck:Spanish');
+  const due = await basalt.cards.due('Spanish');
+  basalt.ui.toast(all.length + ' Spanish cards, ' + due.counts.new + ' new, first: ' + all[0].front);
+});
+basalt.commands.add({ id: 'add', name: 'Try to add a card' }, () => basalt.cards.add('Welcome.md', ['a :: b']));
+basalt.on('card-answered', (d) => basalt.ui.status('answered ' + d.rating + ' ' + d.card.slice(0, 2)));
+basalt.ui.status('cards ready');`,
+  );
+  await page.keyboard.press(`${mod}+,`);
+  await page.locator('.settings-nav button:text("Plugins")').click();
+  await page.locator('button:has-text("Reload")').click();
+  await page.locator('.bs-setting', { hasText: 'E2E cards' }).locator('[role=switch]').click();
+  await page.locator('.dialog button:has-text("Turn on")').click();
+  await page.locator('.dialog').waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await page.locator('.plugin-status[data-plugin="e2e-cards"]', { hasText: 'cards ready' }).waitFor({ timeout: 10000 });
+  await palette('E2E cards: Count Spanish cards');
+  await page.getByText('2 Spanish cards, 2 new, first: hola').waitFor({ timeout: 5000 });
+  await palette('E2E cards: Try to add a card');
+  await page.getByText(/wasn't allowed to create and change notes/).waitFor({ timeout: 5000 });
+  await page.locator('.deck-overview button', { hasText: 'Study Spanish' }).click();
+  await page.waitForSelector('.study-card');
+  await page.keyboard.press('Space');
+  await page.waitForSelector('.answer-buttons');
+  await page.keyboard.press('4');
+  await page.locator('.plugin-status[data-plugin="e2e-cards"]', { hasText: 'answered 4 c-' }).waitFor({ timeout: 5000 });
+});
+
+await step('flashcards: tools for duplicates, find and replace, media and statistics by search', async () => {
+  await clearToasts();
+  writeFileSync(join(hive, 'Spanish more.md'), '---\ndeck: Spanish\n---\n#cards\n\nHola :: hi ![[gone.mp3]]\n');
+  await sleep(800);
+  // The editor underlines a card whose front another note in the deck has.
+  await page.keyboard.press(`${mod}+O`);
+  await page.keyboard.type('Spanish more');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.note-title')?.value === 'Spanish more');
+  const dup = page.locator('.cm-card-duplicate');
+  await dup.waitFor({ timeout: 5000 });
+  assert.match(await dup.getAttribute('title'), /same front: Anki\/Spanish \(imported\)/);
+  await shot('43-flashcards-duplicate-in-editor');
+
+  await palette('Browse flashcards');
+  await page.locator('.cards-view').waitFor();
+  const search = page.locator('.cards-view input[aria-label="Search cards"]');
+  await search.fill('deck:Spanish');
+  await page.locator('.cards-view select[aria-label="Card tools"]').selectOption('duplicates');
+  const tools = page.locator('.dialog-card-tools');
+  await tools.locator('.tool-list').waitFor();
+  assert.match(await tools.locator('.tool-list').innerText(), /hola \(2\)/i);
+  await tools.locator('button', { hasText: 'Done' }).click();
+
+  await page.locator('.cards-view select[aria-label="Card tools"]').selectOption('media');
+  await tools.locator('[aria-label="Missing media"]').waitFor();
+  assert.match(await tools.locator('[aria-label="Missing media"]').innerText(), /gone\.mp3 in Spanish more, line 6/);
+  await tools.locator('button', { hasText: 'Done' }).click();
+
+  await page.locator('.cards-view select[aria-label="Card tools"]').selectOption('replace');
+  await tools.locator('input').first().fill('hola');
+  await tools.locator('label', { hasText: 'Replace with' }).locator('input').fill('buenas');
+  await tools.locator('button', { hasText: 'Find matches' }).click();
+  await tools.locator('.tool-result', { hasText: '2 matches in 2 notes.' }).waitFor();
+  await shot('44-flashcards-find-replace');
+  await tools.locator('button', { hasText: 'Replace 2 matches' }).click();
+  await tools.waitFor({ state: 'detached' });
+  assert.match(await readWhen('Spanish more.md', /buenas/), /^buenas :: hi !\[\[gone\.mp3\]\]$/m);
+  assert.match(read('Anki/Spanish (imported).md'), /^buenas :: hello \^c-[a-z0-9]+$/m, 'the id stays');
+
+  await palette('Flashcard statistics');
+  await page.locator('.stats select[aria-label="Deck"]').selectOption({ label: 'Cards a search finds' });
+  await page.locator('.stats input[aria-label="Card search"]').fill('deck:Spanish');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => /\b3\b/.test(document.querySelector('.stat-tiles')?.textContent ?? ''));
 });
 
 await step('no renderer errors', async () => {

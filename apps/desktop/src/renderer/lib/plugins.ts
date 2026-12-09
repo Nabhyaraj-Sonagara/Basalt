@@ -2,6 +2,7 @@
 // with no network and no access to this window; it talks to Basalt only through postMessage, via
 // the SDK in main/plugins.ts. Every request is checked here against the permissions the person
 // approved for that plugin, and plugin commands join the command palette.
+import type { CardRow, ReviewRating } from '@basalt/core/browser';
 import type { PluginInfo, PluginManifest, PluginPermission } from '../../shared/api';
 import { api, createNote, errorToast, openPath } from './actions';
 import { COMMANDS } from './commands';
@@ -136,6 +137,29 @@ const notePath = (v: unknown): string => {
   return /\.[a-z0-9]+$/i.test(p) ? p : `${p}.md`;
 };
 
+/** A card as plugins see it: what it says, where it lives and how it's scheduled. */
+const pluginCard = (r: CardRow) => ({
+  id: r.id,
+  path: r.notePath,
+  line: r.line,
+  deck: r.deck.split('/').join('::'),
+  kind: r.kind,
+  front: r.front,
+  back: r.back,
+  state: r.state,
+  due: r.due,
+  interval: r.interval,
+  reps: r.reps,
+  lapses: r.lapses,
+  flag: r.flag,
+  suspended: r.suspended,
+  buried: r.buried,
+});
+const deckQuery = (v: unknown) => {
+  const d = v == null ? '' : text(v, 'deck', 300).trim();
+  return d ? `deck:"${d.replace(/"/g, '')}" ` : '';
+};
+
 const HANDLERS: Record<string, Handler> = {
   'commands.add': (id, p) => {
     const r = running.get(id);
@@ -219,6 +243,29 @@ const HANDLERS: Record<string, Handler> = {
     openPath(path);
     return true;
   },
+  'cards.list': async (id, p) => {
+    need(id, 'read');
+    const rows = await api().review.rows(p.query == null ? '' : text(p.query, 'query', 500));
+    return rows.slice(0, 2000).map(pluginCard);
+  },
+  'cards.due': async (id, p) => {
+    need(id, 'read');
+    const rows = await api().review.rows(`${deckQuery(p.deck)}is:due -is:suspended -is:buried`);
+    const step = await api().review.next(p.deck == null ? '' : text(p.deck, 'deck', 300).replace(/::/g, '/'));
+    return { counts: step.counts, cards: rows.slice(0, 2000).map(pluginCard) };
+  },
+  'cards.stats': async (id, p) => {
+    need(id, 'read');
+    const range = (['month', 'quarter', 'year', 'all'] as const).find((r) => r === p.range) ?? 'month';
+    return api().review.stats({ deck: p.deck == null ? undefined : text(p.deck, 'deck', 300).replace(/::/g, '/'), search: p.search == null ? undefined : text(p.search, 'search', 500), range });
+  },
+  'cards.add': async (id, p) => {
+    need(id, 'write');
+    const path = notePath(p.path);
+    if (!getState().notesByPath.has(path)) throw new Error(`No note at ${path}`);
+    if (!Array.isArray(p.cards) || !p.cards.length || p.cards.length > 500) throw new Error('"cards" must be a list of 1 to 500 card lines');
+    return api().review.addCards(path, p.cards.map((c, i) => text(c, `cards[${i}]`, 20_000)));
+  },
   'editor.insert': (id, p) => {
     need(id, 'write');
     const tab = activeTab();
@@ -268,5 +315,12 @@ export async function removePlugin(p: PluginInfo): Promise<void> {
     toast({ tone: 'neutral', title: `Removed ${p.manifest?.name ?? p.folder}` });
   } catch (err) {
     errorToast("Couldn't remove the plugin", err);
+  }
+}
+
+/** Tells plugins that may read notes that a card was answered (1 Again … 4 Easy). */
+export function cardAnswered(card: string, rating: ReviewRating, ms: number): void {
+  for (const [pid, r] of running) {
+    if (getState().pluginsEnabled[pid]?.includes('read')) r.frame.contentWindow?.postMessage({ basalt: 1, event: 'card-answered', data: { card, rating, ms } }, '*');
   }
 }

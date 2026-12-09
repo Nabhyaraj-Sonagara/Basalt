@@ -112,7 +112,7 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
 | Day rollover hour; learn-ahead limit (20 min) | Settings | R1 · done |
 | Undo the last answer | Writes a compensating log entry | R1 · done |
 | Edit during review | Opens the source note at the card's line in a new tab | R1 · done |
-| Bury card, bury note; suspend card, suspend note | Logged actions. A note's cards can be suspended together from the browser ("Cards in this note") | R1 · done for cards; a one-key "whole note" action in R3 |
+| Bury card, bury note; suspend card, suspend note | Logged actions. While studying, `-` buries the card and `=` its whole note; `@` suspends the card and `!` its whole note | R1 · done; whole note R3 · done |
 | Daily limits: new per day, max reviews per day, limit scopes, "limits start from top", "new cards ignore review limit" | Per preset, chosen per deck in **Deck options**; subdecks inherit their parent's preset | R2 · done |
 | Display order: gather order, sort order, new/review mix, interday learning order, review sort order | Per preset | R2 · done |
 | Bury siblings: new, review, interday learning | Per preset; undo brings the siblings back too | R2 · done |
@@ -121,10 +121,10 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
 | Set due date (`60-90`, `!`), reset/forget (keep or reset position and counts), reposition | Logged actions, from the cards browser | R2 · done |
 | Leech threshold and action (tag and suspend) | Adds the `#leech` tag to the note | R2 · done |
 | Timers: max answer seconds, on-screen timer | Logged `ms`, capped per preset | R2 · done |
-| Auto-advance: question and answer seconds | | R3 |
-| Type-in answer (`{{type:Field}}`, with `nc` and `ci`) and the diff display | In card types | R3 |
-| Audio: autoplay, replay, skip question on replay | `![[file.mp3]]` embeds | R3 |
-| Text-to-speech (`{{tts lang:Field}}`) | Web Speech API in Chromium. Linux needs speech-dispatcher | R3 |
+| Auto-advance: question and answer seconds | R4 (moved) |
+| Type-in answer (`{{type:Field}}`, with `nc` and `ci`) and the diff display | In card types: an input on the front, and a character diff (typeGood, typeBad, typeMissed) on the back. Enter shows the answer | R3 · done |
+| Audio: autoplay, replay, skip question on replay | `![[file.mp3]]` embeds and `[sound:…]`. Per preset: play automatically, and replay the question with the answer; `R` replays | R3 · done |
+| Text-to-speech (`{{tts lang:Field}}`) | Web Speech API in Chromium. Linux needs speech-dispatcher | R3 · done |
 | SM-2 scheduler and its parameters | For imported decks that rely on it | R4 |
 | FSRS optimizer, health check, "ignore reviews before", historical retention | Needs the FSRS optimizer; see Unknowns | R4 |
 | FSRS simulator | | R4 |
@@ -142,23 +142,23 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
 ### Notes, templates and the editor
 | Anki capability | Basalt | Status |
 |---|---|---|
-| Basic, reversed, optional reversed, cloze | Markdown syntax above | R1 · done; optional reversed in R3 with card types |
-| Duplicate check on the first field | Warning in the editor gutter | R3, with find duplicates |
-| Note types with fields, templates and CSS | **Card types**: `Card types/<Name>.md` with `## Front`, `## Back` and `## Styling` sections. Fields come from the note's properties or `## Field` headings | R3 |
-| Template syntax: `{{Field}}`, `{{FrontSide}}`, `{{#F}}`/`{{^F}}`, `text:`, `hint:`, `type:`, `cloze:`, special fields (`Tags`, `Deck`, `Subdeck`, `Card`, `Type`, `CardFlag`) | A small Mustache-style renderer written from the manual's description | R3 |
-| Card generation rule: front must be non-empty; "Empty Cards" tool | Same rule; the tool lists cards that would no longer be generated | R3 |
-| Sticky fields; add-cards dialog | An **Add card** dialog that appends to a chosen note | R3 |
-| `.card`, `.nightMode` and platform classes | The `.card` wrapper; the theme maps to `nightMode` | R3 |
-| Image Occlusion editor (rectangle, ellipse, polygon, groups) | Reuses the canvas and sketch drawing layer | R3 |
+| Basic, reversed, optional reversed, cloze | Markdown syntax above; the built-in card types Basic, Basic (and reversed card), Basic (optional reversed card), Basic (type in the answer) and Cloze | R1 · done; optional reversed R3 · done |
+| Duplicate check on the first field | A wavy underline on the card line in the editor; hovering names the other card | R3 · done |
+| Note types with fields, templates and CSS | **Card types**: `Card types/<Name>.md` with `## Front`, `## Back` and `## Styling` sections. Fields come from the note's properties or `## Field` headings | R3 · done |
+| Template syntax: `{{Field}}`, `{{FrontSide}}`, `{{#F}}`/`{{^F}}`, `text:`, `hint:`, `type:`, `cloze:`, special fields (`Tags`, `Deck`, `Subdeck`, `Card`, `Type`, `CardFlag`) | A small Mustache-style renderer written from the manual's description, with `tts` too. Card CSS is scoped to the card with `@scope` | R3 · done |
+| Card generation rule: front must be non-empty; "Empty Cards" tool | Same rule. The **Empty cards** tool lists studied cards a note no longer makes; their history is kept in case the field is filled again | R3 · done |
+| Sticky fields; add-cards dialog | An **Add card** dialog that appends to a chosen note | R4 (moved) |
+| `.card`, `.nightMode` and platform classes | The `.card` wrapper; the theme maps to `nightMode` | R3 · done |
+| Image Occlusion editor (rectangle, ellipse, polygon, groups) | An ` ```occlusion ` block in the note (YAML: image, mode, shapes) and an editor to draw rectangles, ellipses and polygons, with groups and labels. Hide all or hide one | R3 · done |
 | Furigana, kana, kanji filters | | R4 |
 
 ### Browse and search
 | Anki capability | Basalt | Status |
 |---|---|---|
 | Card browser: cards or notes mode, columns, sort, row colours | **Cards** tab: sortable columns, multi-select, flag and suspended row styles (cards mode only) | R2 · done |
-| Search: `deck:`, `tag:`, `card:`, `note:`, `is:due/new/learn/review/suspended/buried`, `flag:N`, `prop:ivl/due/reps/lapses/ease/s/d/r`, `rated:N[:ease]`, `added:N`, `introduced:N`, `edited:N` | New operators added to Basalt's search language (`packages/core/src/search.ts`), which already has `tag:`, `path:`, regex, `and`/`or`/`-` and properties. Card searches add `deck:`, `card:`, `is:`, `flag:`, `prop:` (ivl, due, reps, lapses, s, d, r, pos), `rated:`, `added:` and `introduced:`; `note:` is `path:`, and `edited:` waits for R3 | R2 · done |
+| Search: `deck:`, `tag:`, `card:`, `note:`, `is:due/new/learn/review/suspended/buried`, `flag:N`, `prop:ivl/due/reps/lapses/ease/s/d/r`, `rated:N[:ease]`, `added:N`, `introduced:N`, `edited:N` | New operators added to Basalt's search language (`packages/core/src/search.ts`), which already has `tag:`, `path:`, regex, `and`/`or`/`-` and properties. Card searches add `deck:`, `card:`, `note:` (the card type), `is:`, `flag:`, `prop:` (ivl, due, reps, lapses, s, d, r, pos), `rated:`, `added:`, `introduced:` and `edited:` | R2 · done; `note:`, `edited:` R3 · done |
 | Bulk actions: change deck, tags, suspend, flag, set due, reset, reposition, delete | Selection actions (deleting stays an edit in the note) | R2 · done |
-| Find and replace (with regex), find duplicates | Hive-wide find and replace scoped to card text | R3 |
+| Find and replace (with regex), find duplicates | **Tools** in the cards browser: find and replace in card text (never ids or field names), with regex and match case, previewed first; find duplicates | R3 · done |
 | Saved searches in the sidebar | Already exist | — |
 
 ### Statistics
@@ -167,33 +167,33 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
 | Today: reviews, Again count, correct %, learn/review/relearn/filtered counts | **Statistics** tab, computed from the log | R2 · done |
 | Future due, calendar heatmap, reviews by day/week/month, card counts, review time | Hand-drawn SVG charts with tooltips and a table view; the heatmap is hex cells | R2 · done |
 | Intervals; ease, or for FSRS: stability, difficulty, retrievability | | R2 · done |
-| Hourly breakdown, answer buttons, true retention table | | R3 |
-| Deck, collection or search scope; 12 months, all, or deck life | Deck or collection; month, quarter, year or all. A search scope is in the API (`review_stats`) but not yet the tab | R2 · done; search scope in the tab R3 |
-| Save PDF | Print to PDF (Electron) | R3 |
+| Hourly breakdown, answer buttons, true retention table | R4 (moved) |
+| Deck, collection or search scope; 12 months, all, or deck life | Deck, collection or a card search; month, quarter, year or all | R2 · done; search scope in the tab R3 · done |
+| Save PDF | Print to PDF (Electron) | R4 (moved) |
 
 ### Import, export and interop
 | Anki capability | Basalt | Status |
 |---|---|---|
-| CSV/TSV import with `#separator`, `#html`, `#columns`, `#notetype`, `#deck`, `#tags` and the `… column` headers; duplicate handling | Converts to card notes | R3 |
-| `.apkg` import, **keeping scheduling and media** | Notes become Markdown; revlog rows become log entries, so FSRS state carries over. Media goes to the attachment folder | R3 |
-| `.colpkg` import | Whole collection into a new folder | R3 |
-| `.apkg` export (with or without scheduling and media) | So mobile users can keep using AnkiDroid or AnkiMobile | R3 |
-| MathJax `\( \)` / `\[ \]`, LaTeX `[$]…[/$]` | Converted to KaTeX `$…$` on import | R3 |
-| Check media (unused, missing) | Reuses the hive's link index | R3 |
+| CSV/TSV import with `#separator`, `#html`, `#columns`, `#notetype`, `#deck`, `#tags` and the `… column` headers; duplicate handling | Simple cards become card lines; other note types become a note each with a card type. Rows already in the deck are left out unless kept | R3 · done |
+| `.apkg` import, **keeping scheduling and media** | Legacy packages (`collection.anki2`/`anki21`, written when "Support older Anki versions" is ticked); the newer `anki21b` gets a clear message. Notes become Markdown; revlog rows become log entries in an `import-…` device folder, so FSRS state carries over. Media goes to `Attachments/Anki` | R3 · done |
+| `.colpkg` import | Read like a deck, into the same folder | R3 · done |
+| `.apkg` export (with or without scheduling and media) | Card lines as Basic, reversed and Cloze notes; card types as their own note types. With or without scheduling; media goes along. Image occlusion cards are left out | R3 · done |
+| MathJax `\( \)` / `\[ \]`, LaTeX `[$]…[/$]` | MathJax becomes KaTeX `$…$` on import, and back on export. LaTeX `[$]…[/$]` stays as text | R3 · done (MathJax) |
+| Check media (unused, missing) | Lists missing pictures and sounds in card notes, and files in `Attachments/Anki` no note uses (which can be moved to the trash) | R3 · done |
 | Mnemosyne import | | R4 |
 | Sync | **Basalt's own end-to-end encrypted sync.** The per-device logs make it conflict-free | R1 · done |
 | AnkiWeb sync | – AnkiWeb is a private service. Use `.apkg` export instead | – |
 | Self-hosted sync server | Basalt's sync server already exists (`apps/sync-server`) | — |
 | Profiles | Hives are the equivalent | — |
-| Automatic backups | Snapshots exist; the logs are append-only and synced, so every device holds a copy. A monthly zip of `.basalt/review/` | R3 |
-| Python add-ons | – Not compatible. The plugin SDK gains `cards.*` and review hooks | R3 (SDK) |
+| Automatic backups | Snapshots exist; the logs are append-only and synced, so every device holds a copy. A monthly zip of `.basalt/review/` in `.basalt/review-backups/` (kept 12 months, not synced) | R3 · done |
+| Python add-ons | – Not compatible. The plugin SDK has `basalt.cards.list/due/stats/add` and a `card-answered` event | R3 (SDK) · done |
 
 ### Beyond Anki (what Basalt adds)
 | Capability | Status |
 |---|---|
 | **Generate cards from a note or selection with AI**, previewed before insertion. Reuses the illustrate dialog flow and the providers in `packages/ai` | R2 · done |
 | **MCP tools**: `cards_due`, `review_stats`, `create_cards`, `card_history`, so agents can author cards and coach. Reviews stay with the human | R2 · done |
-| **CLI**: `basalt cards due`, `basalt cards stats`, `basalt review` (study in the terminal), `basalt cards import deck.apkg` | R2 · done (`cards list/due/stats/add`, `review`); import in R3 |
+| **CLI**: `basalt cards due`, `basalt cards stats`, `basalt review` (study in the terminal), `basalt cards import deck.apkg` | R2 · done; import and export R3 · done |
 | "Why did I get this wrong?" Opens the card's source note and its backlinks | R1 · done for the note; the note's backlinks show in the right sidebar once it is open |
 | Cards from mind maps (each branch is a card) and from tasks | R4 |
 
@@ -221,28 +221,30 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
 - The stats tab.
 - AI card generation, MCP tools and CLI `cards`.
 
-**R3 · Interop and authoring**
-- Import and export: `.apkg`, `.colpkg` and CSV.
+**R3 · Interop and authoring** (done)
+- Import and export: `.apkg`, `.colpkg` and CSV, in the app and `basalt cards import|export`.
 - Card types and templates, type-in answer, audio and TTS.
-- Image occlusion, find duplicates and check media.
+- Image occlusion, find and replace, find duplicates, check media and empty cards.
 - Plugin SDK for cards.
+- Moved to R4: auto-advance, sticky fields, the hourly and answer-button charts, Save PDF.
 
 **R4 · Scheduler depth**
 - SM-2.
 - FSRS optimizer and simulator.
 - Easy days and the load balancer.
 - Auto-advance and furigana.
+- Sticky fields and an Add card dialog; hourly and answer-button charts; Save PDF.
 
 ## Unknowns (to resolve before the release that needs them)
 
-1. **`.apkg` internals (R3).**
-   - The manual covers options, not the file layout: SQLite inside a zip, and the media map.
-   - Find a public, non-AGPL format description, or check behaviour against files Anki exports.
-   - Reading it needs `node:sqlite` (Node ≥ 22.5; check that Electron 45 exposes it) or `sql.js`, plus `fflate`.
+1. **`.apkg` internals (R3) — resolved.**
+   - The legacy layout is described by genanki (MIT) and the AnkiDroid wiki's "Database Structure" page; only format facts were used, no code. Basalt reads and writes it with `node:sqlite` (Node ≥ 22.13, and Electron 45) and `fflate`.
+   - The newer `collection.anki21b` (zstd and protobuf) has no clean public description, so it isn't read; the importer asks for an export with "Support older Anki versions" ticked.
+   - Still to do: check an import against a deck exported by a current Anki. The tests round-trip through Basalt's own exporter and hand-built collections.
 2. **FSRS optimizer licence and packaging (R4).** It is implemented in Rust; check the licence of its WebAssembly or N-API bindings.
 3. **`ts-fsrs` 6.x.** It needs Node ≥ 24. Stay on 5.x until the CLI's engine floor moves.
 4. **Defaults the pages didn't state.**
    - Default learning steps, graduating interval, easy interval and leech threshold option names.
    - Use FSRS-recommended values and document them as Basalt's own.
 5. **Linux text-to-speech.** Chromium's `speechSynthesis` on Linux depends on speech-dispatcher; test it.
-6. **Card id writes.** Adding `^c-…` changes notes. Decide between writing ids when a card is created and writing them only at first review, and show the choice in settings.
+6. **Card id writes — decided.** Ids are written at the first review (`^c-…` at the end of the line, after an occlusion block, or `card-id:` in a card type note's properties).

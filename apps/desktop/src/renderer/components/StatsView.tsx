@@ -265,8 +265,13 @@ function flattenDecks(nodes: DeckNode[], out: { value: string; label: string }[]
   return out;
 }
 
+/** The scope option that switches to a card search. */
+const SEARCH = '\u0001search';
+
 export function StatsView() {
   const [deck, setDeck] = useState('');
+  const [draft, setDraft] = useState('');
+  const [search, setSearch] = useState('');
   const [range, setRange] = useState<StatsRange>('month');
   const [table, setTable] = useState(false);
   const [stats, setStats] = useState<ReviewStats | null>(null);
@@ -275,7 +280,8 @@ export function StatsView() {
   useEffect(() => api().review.onChange(() => setVersion((v) => v + 1)), []);
   useEffect(() => {
     let live = true;
-    Promise.all([api().review.stats({ deck: deck || undefined, range }), api().review.decks()])
+    const scope = deck === SEARCH ? { search: search.trim() || undefined } : { deck: deck || undefined };
+    Promise.all([api().review.stats({ ...scope, range }), api().review.decks()])
       .then(([s, d]) => {
         if (!live) return;
         setStats(s);
@@ -285,9 +291,9 @@ export function StatsView() {
     return () => {
       live = false;
     };
-  }, [deck, range, version]);
+  }, [deck, search, range, version]);
 
-  const deckOptions = useMemo(() => [{ value: '', label: 'All decks' }, ...flattenDecks(decks)], [decks]);
+  const deckOptions = useMemo(() => [{ value: '', label: 'All decks' }, ...flattenDecks(decks), { value: SEARCH, label: 'Cards a search finds' }], [decks]);
   if (!stats) return <div className="review" />;
   const total = Object.values(stats.counts).reduce((a, b) => a + b, 0);
   const t = stats.today;
@@ -332,11 +338,27 @@ export function StatsView() {
           <h1>Statistics</h1>
           <div className="stats-controls">
             <Select aria-label="Deck" value={deck} onChange={(e) => setDeck(e.target.value)} options={deckOptions} />
+            {deck === SEARCH ? (
+              <input
+                className="stats-search"
+                aria-label="Card search"
+                placeholder="tag:verbs is:review"
+                spellCheck={false}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={() => setSearch(draft)}
+                onKeyDown={(e) => e.key === 'Enter' && setSearch(draft)}
+              />
+            ) : null}
             <Select aria-label="Period" value={range} onChange={(e) => setRange(e.target.value as StatsRange)} options={RANGES} />
             <LabeledToggle label="Show as tables" checked={table} onChange={setTable} />
           </div>
         </header>
-        {!total ? (
+        {!total && deck === SEARCH && search.trim() ? (
+          <EmptyState icon="search" title="No cards match">
+            Try a different search, like <code>deck:French</code>, <code>tag:verbs</code> or <code>edited:7</code>.
+          </EmptyState>
+        ) : !total ? (
           <EmptyState icon="task" title="No flashcards yet">
             Tag a note #cards and write a card like Question :: Answer, then study it.
           </EmptyState>
