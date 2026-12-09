@@ -449,11 +449,27 @@ function handleUrl(url: string) {
   const req = resolveUri(url);
   if (!req) return;
   if (win && !win.isDestroyed() && win.webContents.getURL()) {
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
+    showMainWindow();
     win.webContents.send('app:uri', req);
-  } else pendingUri = req;
+  } else {
+    // The window picks this up when it boots; open one if the app is running without it.
+    pendingUri = req;
+    if (windowsReady && (!win || win.isDestroyed())) showMainWindow();
+  }
+}
+
+/** True once startup has opened the first window; after that, a launch with no window open makes one. */
+let windowsReady = false;
+
+/** Brings the main window to the front, or opens a new one (on its start screen) if there is none. */
+function showMainWindow() {
+  if (!win || win.isDestroyed()) {
+    createWindow();
+    return;
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
 }
 
 const uriArg = (argv: string[]) => argv.find((a) => /^basalt:/i.test(a));
@@ -461,6 +477,21 @@ const uriArg = (argv: string[]) => argv.find((a) => /^basalt:/i.test(a));
 function sendCommand(id: string) {
   const w = BrowserWindow.getFocusedWindow() ?? win;
   w?.webContents.send('app:command', id);
+}
+
+/** Closes the open hive, if any. Never throws: a hive that fails to close is still let go. */
+async function closeCurrentHive() {
+  closePopouts();
+  const h = hive;
+  hive = null;
+  try {
+    await sync.attach(null);
+    review?.close();
+    review = null;
+    await h?.close();
+  } catch (err) {
+    console.error('Closing the hive failed', err);
+  }
 }
 
 function registerIpc() {
@@ -471,12 +502,7 @@ function registerIpc() {
   });
   handle('app:openHive', (path: string, opts?: { create?: boolean }) => openHive(String(path), !!opts?.create));
   handle('app:closeHive', async () => {
-    closePopouts();
-    await sync.attach(null);
-    review?.close();
-    review = null;
-    await hive?.close();
-    hive = null;
+    await closeCurrentHive();
     appState.lastHive = null;
     await saveState();
   });
@@ -522,10 +548,11 @@ function registerIpc() {
     const cli = app.isPackaged ? join(process.resourcesPath, 'cli', 'basalt.mjs') : resolve(here, '../../../../packages/cli/dist/basalt.mjs');
     return `node "${cli}"`;
   });
+  // Only a hive named at launch opens by itself. Otherwise every launch starts on the start
+  // screen, where the recent hives are one click away.
   handle('app:initialHive', () => {
     const arg = process.argv.find((a) => a.startsWith('--hive='))?.slice(7) ?? process.env.BASALT_HIVE;
-    if (arg && existsSync(arg)) return resolve(arg);
-    return appState.lastHive && existsSync(appState.lastHive) ? appState.lastHive : null;
+    return arg && existsSync(arg) ? resolve(arg) : null;
   });
 
   handle('app:saveTextFile', async function (name: string, text: string) {
@@ -883,6 +910,23 @@ function createWindow(popout?: string) {
     });
   }
   w.once('ready-to-show', () => w.show());
+  // Never leave a window hidden: if the page is slow, fails to load or crashes, show it anyway
+  // (and reload a crashed page) so there's always something to click.
+  const reveal = () => {
+    if (!w.isDestroyed() && !w.isVisible()) w.show();
+  };
+  const fallback = setTimeout(reveal, 4000);
+  w.once('show', () => clearTimeout(fallback));
+  w.on('closed', () => clearTimeout(fallback));
+  w.webContents.on('did-fail-load', (_e, _code, _desc, _url, isMainFrame) => {
+    if (isMainFrame) reveal();
+  });
+  w.webContents.on('render-process-gone', (_e, details) => {
+    console.error('Renderer gone', details.reason);
+    if (w.isDestroyed() || details.reason === 'clean-exit') return;
+    reveal();
+    w.webContents.reload();
+  });
   w.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
@@ -919,10 +963,8 @@ if (MCP_MODE) {
   app.on('second-instance', (_e, argv) => {
     const url = uriArg(argv);
     if (url) handleUrl(url);
-    else if (win) {
-      if (win.isMinimized()) win.restore();
-      win.focus();
-    }
+    // Launching again while running (for example after the last window closed) shows a window.
+    else if (windowsReady) showMainWindow();
   });
   // macOS delivers links here, including the one that launched the app.
   app.on('open-url', (e, url) => {
@@ -934,6 +976,24 @@ if (MCP_MODE) {
 
   app.whenReady().then(async () => {
     if (!primary) return;
+    try {
+      await startup();
+    } catch (err) {
+      // Whatever went wrong, still open a window so there's a way in.
+      console.error('Startup failed', err);
+    }
+    stateLoaded = true;
+    const launchUrl = uriArg(process.argv);
+    for (const url of [...earlyUrls, ...(launchUrl ? [launchUrl] : [])]) handleUrl(url);
+    createWindow();
+    windowsReady = true;
+    void initUpdater((s) => broadcast('app:update', s));
+    app.on('activate', () => {
+      if (!win || win.isDestroyed()) showMainWindow();
+    });
+  });
+
+  async function startup() {
     await Promise.all([loadState(), loadAi(), sync.load()]);
     app.setAboutPanelOptions({ applicationName: 'Basalt', applicationVersion: app.getVersion(), website: 'https://nabhyaraj-sonagara.github.io/Basalt/' });
     session.defaultSession.setSpellCheckerEnabled(false);
@@ -978,18 +1038,12 @@ if (MCP_MODE) {
       checkForUpdates();
       sendCommand('show-updates');
     }, isDev });
-    stateLoaded = true;
-    const launchUrl = uriArg(process.argv);
-    for (const url of [...earlyUrls, ...(launchUrl ? [launchUrl] : [])]) handleUrl(url);
-    createWindow();
-    void initUpdater((s) => broadcast('app:update', s));
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
-    });
-  });
+  }
 
   app.on('window-all-closed', async () => {
-    await hive?.close();
+    // Let the hive go so the next window starts fresh, and always quit (off macOS) even if closing
+    // fails; a process left running with no window would swallow every later launch.
+    await Promise.race([closeCurrentHive(), new Promise((r) => setTimeout(r, 3000))]);
     if (process.platform !== 'darwin') app.quit();
   });
 }
