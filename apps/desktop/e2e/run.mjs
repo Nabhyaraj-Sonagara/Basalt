@@ -1186,6 +1186,16 @@ await step('a basalt:// link opens a note', async () => {
   await app.close();
 });
 
+// Every plain launch starts on the start screen, even after a hive was open; the last hive is one click away.
+await step('a plain launch shows the start screen with recent hives', async () => {
+  app = await launch([]);
+  page = await app.firstWindow();
+  await page.getByText('Open a hive').waitFor({ timeout: 20000 });
+  await page.locator('.start-recent').getByText('Sample', { exact: true }).waitFor();
+  assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), true);
+  await app.close();
+});
+
 // First launch: a fresh profile with no hive shows the start screen, and the sample hive opens.
 await step('first launch shows the start screen and opens the sample hive', async () => {
   const fresh = mkdtempSync(join(tmpdir(), 'basalt-ud-fresh-'));
