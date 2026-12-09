@@ -6,7 +6,8 @@
 import { EventEmitter } from 'node:events';
 import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
-import { appendCards, hashText, isCardNote, newCardBlockId, normalizeDeck, parseCards, writeBlockId, type CardRecord } from './cards';
+import { appendCards, hashText, isCardNote, newCardBlockId, normalizeDeck, parseCards, writeCardId, type CardRecord } from './cards';
+import { builtinCardType, BUILTIN_CARD_TYPES, cardTypeNameOf, parseCardType, type CardType } from './card-types';
 import { CONFIG_DIR, type Hive, type HiveEvent } from './hive';
 import { setFrontmatter } from './properties';
 import {
@@ -70,6 +71,8 @@ export class ReviewStore extends EventEmitter {
   private runs = new Map<string, SessionRun>();
   /** Provisional card id → the stable id it was given at first review. */
   private aliases = new Map<string, string>();
+  /** Card types defined by notes in `Card types/`, by lower-case name. */
+  private types = new Map<string, CardType>();
   private readonly device: string;
   private onChange = (e: HiveEvent) => this.handleChange(e);
 
@@ -189,7 +192,18 @@ export class ReviewStore extends EventEmitter {
       marked: this.marked(card),
       maxAnswerSecs: p.maxAnswerSecs,
       showTimer: p.showTimer,
+      autoplay: p.autoplay,
+      replayQuestion: p.replayQuestion,
+      face: this.face(card),
     };
+  }
+
+  private face(card: CardRecord): StudyCard['face'] {
+    if (!card.template) return undefined;
+    const type = this.cardType(card.template.type);
+    const tm = type?.templates[card.template.cloze ? 0 : card.template.ord];
+    if (!type || !tm) return undefined;
+    return { front: tm.front, back: tm.back, css: type.css, tags: this.hive.notes.get(card.notePath)?.tags ?? [] };
   }
 
   /** The next card to study in `deck` (`''` for all decks), with the remaining counts. */
@@ -292,7 +306,8 @@ export class ReviewStore extends EventEmitter {
    * Lines that aren't cards are refused. Resolves with the number of cards the note now has.
    */
   async addCards(path: string, lines: string[]): Promise<number> {
-    const clean = lines.map((l) => l.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+    // A fenced block (an image occlusion) stays as it is; other cards go on one line each.
+    const clean = lines.map((l) => (/^(`{3,}|~{3,})/.test(l.trim()) ? l.trim() : l.replace(/\s*\n\s*/g, ' ').trim())).filter(Boolean);
     if (!clean.length) throw new Error('No cards to add.');
     for (const l of clean) {
       if (!parseCards(l, path).length) throw new Error(`Not a card: “${l}”. Write “Question :: Answer”, “Term ::: Meaning” or a cloze like {{c1::word}}.`);
@@ -455,6 +470,9 @@ export class ReviewStore extends EventEmitter {
           deck: c.deck,
           kind: c.kind,
           ord: c.ord,
+          type: c.template?.type,
+          template: c.template?.name,
+          edited: note.mtime,
           state: row.state,
           due: row.due,
           ivl: row.interval,
@@ -695,25 +713,63 @@ export class ReviewStore extends EventEmitter {
     const rename = (c: string) => (c === card.key || c.startsWith(`${card.key}/`) ? `${block}${c.slice(card.key.length)}` : c);
     // Old ids still in a window (the study screen, card info, the browser) keep finding their card.
     for (const c of this.byNote.get(card.notePath) ?? []) if (rename(c.id) !== c.id) this.aliases.set(c.id, rename(c.id));
-    await this.hive.write(card.notePath, writeBlockId(text, card.endLine, block));
+    await this.hive.write(card.notePath, writeCardId(text, card, block, setFrontmatter));
     this.reparse(card.notePath);
     for (const run of this.runs.values()) {
       run.cards = run.cards.map(rename);
       run.seen = new Set([...run.seen].map(rename));
       run.preview = new Map([...run.preview].map(([k, v]) => [rename(k), v]));
     }
-    const suffix = card.kind === 'reverse' ? '/r' : card.kind === 'cloze' ? `/c${card.ord}` : '';
-    return `${block}${suffix}`;
+    return rename(card.id);
+  }
+
+  /** Ids of every card made from the same note as `id` (for burying or suspending a whole note). */
+  noteCards(id: string): string[] {
+    const card = this.card(id);
+    return card ? (this.byNote.get(card.notePath) ?? []).map((c) => c.id) : [];
+  }
+
+  /** A card type by name: one defined in `Card types/`, else a built-in one. */
+  cardType(name: string): CardType | undefined {
+    return this.types.get(name.trim().toLowerCase()) ?? builtinCardType(name);
+  }
+
+  /** Every card type: the built-in ones, then the hive's own (which win on a shared name). */
+  cardTypes(): CardType[] {
+    const own = [...this.types.values()];
+    const names = new Set(own.map((t) => t.name.toLowerCase()));
+    return [...BUILTIN_CARD_TYPES.filter((t) => !names.has(t.name.toLowerCase())), ...own].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** Reads a card type note; returns whether the set of types changed. */
+  private readType(path: string): boolean {
+    const name = cardTypeNameOf(path);
+    if (!name) return false;
+    const text = this.hive.text(path);
+    const before = JSON.stringify(this.types.get(name.toLowerCase()) ?? null);
+    if (text === undefined) this.types.delete(name.toLowerCase());
+    else this.types.set(name.toLowerCase(), parseCardType(text, name, path));
+    return before !== JSON.stringify(this.types.get(name.toLowerCase()) ?? null);
   }
 
   private reparse(path: string): void {
+    if (cardTypeNameOf(path)) {
+      // A card type isn't a card note; when it changes, the notes that use it change too.
+      this.byNote.delete(path);
+      if (this.readType(path)) for (const p of this.hive.notes.keys()) if (!cardTypeNameOf(p)) this.reparseOne(p);
+      return;
+    }
+    this.reparseOne(path);
+  }
+
+  private reparseOne(path: string): void {
     const note = this.hive.notes.get(path);
     const text = this.hive.text(path);
     if (!note || text === undefined || !isCardNote(note, this.settings.scope)) {
       this.byNote.delete(path);
       return;
     }
-    const cards = parseCards(text, path);
+    const cards = parseCards(text, path, { cardType: (n) => this.cardType(n) });
     if (cards.length) this.byNote.set(path, cards);
     else this.byNote.delete(path);
   }
@@ -721,14 +777,22 @@ export class ReviewStore extends EventEmitter {
   /** Re-reads cards from every note (after a scope change, for example). */
   reparseAll(): void {
     this.byNote.clear();
-    for (const path of this.hive.notes.keys()) this.reparse(path);
+    this.types.clear();
+    // Card types first, so the notes that use them find them.
+    for (const path of this.hive.notes.keys()) this.readType(path);
+    for (const path of this.hive.notes.keys()) if (!cardTypeNameOf(path)) this.reparseOne(path);
     this.emit('change');
   }
 
   private handleChange(e: HiveEvent): void {
-    if (e.type === 'rename') this.byNote.delete(e.oldPath);
-    if (e.type === 'delete') this.byNote.delete(e.path);
-    else this.reparse(e.path);
+    if (e.type === 'rename') {
+      this.byNote.delete(e.oldPath);
+      if (cardTypeNameOf(e.oldPath)) this.reparse(e.oldPath);
+    }
+    if (e.type === 'delete') {
+      this.byNote.delete(e.path);
+      if (cardTypeNameOf(e.path)) this.reparse(e.path);
+    } else this.reparse(e.path);
     this.emit('change');
   }
 }

@@ -287,6 +287,8 @@ export interface BasaltApi {
     answer(id: string, rating: ReviewRating, ms?: number): Promise<string>;
     /** Undoes the last answer or action; resolves with the card it applied to. */
     undo(): Promise<string | null>;
+    /** Every card made from the same note as this one. */
+    noteCards(id: string): Promise<string[]>;
     /** Hides a card until tomorrow. */
     bury(id: string | string[]): Promise<void>;
     /** Hides a card until it is unsuspended. */

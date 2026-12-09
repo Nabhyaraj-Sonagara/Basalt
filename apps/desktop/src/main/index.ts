@@ -611,6 +611,7 @@ function registerIpc() {
     return requireReview().answer(String(id), r as ReviewRating, typeof ms === 'number' ? ms : undefined);
   });
   handle('review:undo', () => requireReview().undo());
+  handle('review:noteCards', (id) => requireReview().noteCards(String(id)));
   handle('review:bury', (id) => requireReview().bury(cardIds(id)));
   handle('review:suspend', (id) => requireReview().suspend(cardIds(id)));
   handle('review:unsuspend', (ids) => requireReview().unsuspend(cardIds(ids)));

@@ -22,11 +22,11 @@ export type QueryNode =
 
 const OPS = new Set([
   'file', 'path', 'content', 'tag', 'line', 'block', 'section', 'task', 'task-todo', 'task-done', 'match-case', 'ignore-case',
-  ...['deck', 'is', 'flag', 'card', 'rated', 'added', 'introduced', 'prop'],
+  ...['deck', 'is', 'flag', 'card', 'note', 'rated', 'added', 'introduced', 'edited', 'prop'],
 ]);
 
 /** Operators that only apply to flashcards (they match nothing in note search). */
-export const CARD_OPS = new Set(['deck', 'is', 'flag', 'card', 'rated', 'added', 'introduced', 'prop']);
+export const CARD_OPS = new Set(['deck', 'is', 'flag', 'card', 'note', 'rated', 'added', 'introduced', 'edited', 'prop']);
 
 type Tok =
   | { k: 'word'; v: string }
@@ -298,8 +298,13 @@ export interface SearchDoc {
 /** What card operators look at. Times are epoch ms; intervals in days. */
 export interface CardSearchFields {
   deck: string;
-  kind: 'basic' | 'reverse' | 'cloze';
+  kind: 'basic' | 'reverse' | 'cloze' | 'template' | 'occlusion';
   ord: number;
+  /** Card type and template name, for cards a card type makes. */
+  type?: string;
+  template?: string;
+  /** When the card's note last changed (epoch ms). */
+  edited?: number;
   state: 'new' | 'learning' | 'review' | 'relearning';
   due: number | null;
   ivl: number;
@@ -475,8 +480,14 @@ function evalCardOp(op: string, v: string, c: CardSearchFields, tags: string[]):
     case 'flag':
       return c.flag === Number(val);
     case 'card':
-      if (/^\d+$/.test(val)) return (c.kind === 'cloze' ? c.ord : c.ord + 1) === Number(val);
-      return c.kind === val;
+      if (/^\d+$/.test(val)) return (c.kind === 'cloze' || c.kind === 'occlusion' ? c.ord : c.ord + 1) === Number(val);
+      return c.kind === val || globMatch(val, c.template ?? '');
+    case 'note':
+      // The card type: Basic, Basic (and reversed card), Cloze, or a type from Card types/.
+      if (c.type) return globMatch(val, c.type);
+      return globMatch(val, c.kind === 'reverse' ? 'Basic (and reversed card)' : c.kind === 'cloze' ? 'Cloze' : c.kind === 'occlusion' ? 'Image Occlusion' : 'Basic');
+    case 'edited':
+      return c.edited !== undefined && c.edited >= daysAgo(c, Number(val) || 1);
     case 'rated': {
       const [days, r] = val.split(':');
       const since = daysAgo(c, Number(days) || 1);
@@ -582,4 +593,10 @@ export function search(docs: Iterable<SearchDoc>, query: string, opts: SearchOpt
   }
   results.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
   return opts.limit ? results.slice(0, opts.limit) : results;
+}
+
+/** Case-insensitive match with `*` wildcards and `_` for spaces. */
+function globMatch(pattern: string, text: string): boolean {
+  const re = new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/_/g, '[ _]')}$`, 'i');
+  return re.test(text);
 }

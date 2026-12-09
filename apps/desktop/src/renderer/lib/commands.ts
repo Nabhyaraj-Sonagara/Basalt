@@ -85,6 +85,12 @@ export const COMMANDS: Command[] = [
       setState({ generateCards: { path: t.path!, selection: sel.trim() ? sel : undefined } });
     },
   },
+  {
+    id: 'cards-occlusion',
+    name: 'Add image occlusion cards',
+    icon: 'highlight',
+    run: () => setState({ occlusion: { path: hasNote() && !isMapNote() ? activeTab()!.path! : undefined } }),
+  },
   { id: 'toggle-reading', name: 'Toggle reading view', icon: 'note', hotkey: 'Mod+E', when: hasNote, run: () => toggleReading() },
   { id: 'mode-live', name: 'Edit in live preview', icon: 'note', when: hasNote, run: () => setMode('live') },
   { id: 'mode-source', name: 'Edit as source', icon: 'note', when: hasNote, run: () => setMode('source') },

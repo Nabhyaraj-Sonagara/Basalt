@@ -8,6 +8,7 @@ import { Settings } from './components/Settings';
 import { PromptDialog, RecoveryDialog } from './components/Dialogs';
 import { IllustrateDialog } from './components/IllustrateDialog';
 import { GenerateCardsDialog } from './components/GenerateCardsDialog';
+import { OcclusionDialog } from './components/OcclusionDialog';
 import { HoverLayer } from './components/HoverLayer';
 import { Toasts } from './components/Toasts';
 import { StartScreen } from './components/StartScreen';
@@ -197,6 +198,7 @@ export function App() {
       <RecoveryDialog />
       <IllustrateDialog />
       <GenerateCardsDialog />
+      <OcclusionDialog />
       <HoverLayer />
       <Toasts />
     </>
