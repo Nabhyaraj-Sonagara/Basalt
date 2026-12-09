@@ -3,7 +3,7 @@ import { existsSync, promises as fs } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { CONFIG_DIR, Hive, ReviewStore, exportApkg, exportCsv, importAnkiFile, parseBasaltUri, safeRelPath, type CustomStudy, type FlagNumber, type HiveEvent, type ReviewRating, type StatsRange, type StudySession } from '@basalt/core';
+import { CONFIG_DIR, Hive, ReviewStore, backupReviewData, checkMedia, duplicatesOf, emptyCards, exportApkg, exportCsv, findDuplicates, findReplace, importAnkiFile, parseBasaltUri, safeRelPath, type CustomStudy, type FlagNumber, type HiveEvent, type ReviewRating, type StatsRange, type StudySession } from '@basalt/core';
 import {
   PROVIDER_PRESETS,
   SemanticIndex,
@@ -137,6 +137,9 @@ async function openReview(h: Hive) {
     }, 120);
   });
   await review.load();
+  // Once a month, a local zip of the review history, in case a sync or an edit goes wrong.
+  const store = review;
+  setTimeout(() => void backupReviewData(store).catch((e) => console.warn('Review backup failed:', e)), 15000).unref();
 }
 let semanticDirty = true;
 let pending: HiveChange[] = [];
@@ -648,6 +651,31 @@ function registerIpc() {
     if (typeof path !== 'string' || !Array.isArray(lines)) throw new Error('Expected a note path and card lines.');
     return requireReview().addCards(path, lines.map(String));
   });
+  handle('review:findReplace', (raw) => {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    return findReplace(requireReview(), {
+      query: String(r.query ?? ''),
+      find: String(r.find ?? ''),
+      replace: String(r.replace ?? ''),
+      regex: r.regex === true,
+      matchCase: r.matchCase === true,
+      dryRun: r.dryRun === true,
+    });
+  });
+  handle('review:duplicates', (q) => findDuplicates(requireReview(), String(q ?? '')));
+  handle('review:duplicatesOf', (path, items) => {
+    if (!Array.isArray(items)) return [];
+    const store = requireReview();
+    const notePath = String(path);
+    return items.slice(0, 500).flatMap((it) => {
+      const i = (it ?? {}) as Record<string, unknown>;
+      const line = Number(i.line);
+      const others = duplicatesOf(store, String(i.front ?? ''), String(i.deck ?? ''), notePath);
+      return others.length ? [{ line, others }] : [];
+    });
+  });
+  handle('review:checkMedia', () => checkMedia(requireReview()));
+  handle('review:emptyCards', () => emptyCards(requireReview()));
   // Files chosen in the open dialog, by token: the renderer never names a path to read.
   const importPicks = new Map<string, string>();
   handle('review:pickImport', async function () {

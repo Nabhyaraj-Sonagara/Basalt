@@ -1125,6 +1125,53 @@ basalt.ui.status('cards ready');`,
   await page.locator('.plugin-status[data-plugin="e2e-cards"]', { hasText: 'answered 4 c-' }).waitFor({ timeout: 5000 });
 });
 
+await step('flashcards: tools for duplicates, find and replace, media and statistics by search', async () => {
+  await clearToasts();
+  writeFileSync(join(hive, 'Spanish more.md'), '---\ndeck: Spanish\n---\n#cards\n\nHola :: hi ![[gone.mp3]]\n');
+  await sleep(800);
+  // The editor underlines a card whose front another note in the deck has.
+  await page.keyboard.press(`${mod}+O`);
+  await page.keyboard.type('Spanish more');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.note-title')?.value === 'Spanish more');
+  const dup = page.locator('.cm-card-duplicate');
+  await dup.waitFor({ timeout: 5000 });
+  assert.match(await dup.getAttribute('title'), /same front: Anki\/Spanish \(imported\)/);
+  await shot('43-flashcards-duplicate-in-editor');
+
+  await palette('Browse flashcards');
+  await page.locator('.cards-view').waitFor();
+  const search = page.locator('.cards-view input[aria-label="Search cards"]');
+  await search.fill('deck:Spanish');
+  await page.locator('.cards-view select[aria-label="Card tools"]').selectOption('duplicates');
+  const tools = page.locator('.dialog-card-tools');
+  await tools.locator('.tool-list').waitFor();
+  assert.match(await tools.locator('.tool-list').innerText(), /hola \(2\)/i);
+  await tools.locator('button', { hasText: 'Done' }).click();
+
+  await page.locator('.cards-view select[aria-label="Card tools"]').selectOption('media');
+  await tools.locator('[aria-label="Missing media"]').waitFor();
+  assert.match(await tools.locator('[aria-label="Missing media"]').innerText(), /gone\.mp3 in Spanish more, line 6/);
+  await tools.locator('button', { hasText: 'Done' }).click();
+
+  await page.locator('.cards-view select[aria-label="Card tools"]').selectOption('replace');
+  await tools.locator('input').first().fill('hola');
+  await tools.locator('label', { hasText: 'Replace with' }).locator('input').fill('buenas');
+  await tools.locator('button', { hasText: 'Find matches' }).click();
+  await tools.locator('.tool-result', { hasText: '2 matches in 2 notes.' }).waitFor();
+  await shot('44-flashcards-find-replace');
+  await tools.locator('button', { hasText: 'Replace 2 matches' }).click();
+  await tools.waitFor({ state: 'detached' });
+  assert.match(await readWhen('Spanish more.md', /buenas/), /^buenas :: hi !\[\[gone\.mp3\]\]$/m);
+  assert.match(read('Anki/Spanish (imported).md'), /^buenas :: hello \^c-[a-z0-9]+$/m, 'the id stays');
+
+  await palette('Flashcard statistics');
+  await page.locator('.stats select[aria-label="Deck"]').selectOption({ label: 'Cards a search finds' });
+  await page.locator('.stats input[aria-label="Card search"]').fill('deck:Spanish');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => /\b3\b/.test(document.querySelector('.stat-tiles')?.textContent ?? ''));
+});
+
 await step('no renderer errors', async () => {
   assert.deepEqual(errors, []);
 });

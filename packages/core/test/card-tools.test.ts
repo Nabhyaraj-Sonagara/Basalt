@@ -57,12 +57,12 @@ describe('card tools', () => {
     expect(groups[0].cards.map((c) => c.notePath).sort()).toEqual(['French.md', 'French.md', 'chat.md']);
     expect(findDuplicates(store, 'deck:German')).toEqual([]);
     expect(duplicatesOf(store, '**Chat**', 'French').map((d) => d.notePath)).toEqual(['French.md', 'French.md', 'chat.md']);
-    expect(duplicatesOf(store, 'chat', 'French', { notePath: 'French.md', line: 5 })).toHaveLength(2);
+    expect(duplicatesOf(store, 'chat', 'French', 'French.md').map((d) => d.notePath)).toEqual(['chat.md']);
     expect(duplicatesOf(store, 'chat', 'German')).toEqual([]);
   });
 
   it('reports missing and unused media', () => {
-    expect(checkMedia(store)).toEqual({ missing: [{ notePath: 'More.md', target: 'missing.mp3', line: 4 }], unused: ['Attachments/Anki/stray.png'] });
+    expect(checkMedia(store)).toEqual({ missing: [{ notePath: 'More.md', target: 'missing.mp3', line: 5 }], unused: ['Attachments/Anki/stray.png'] });
   });
 
   it('lists cards a note no longer makes, with their history', async () => {

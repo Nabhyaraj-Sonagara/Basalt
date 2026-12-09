@@ -1,4 +1,6 @@
 // The contract between the Electron main process and the renderer.
+import type { DuplicateGroup, EmptyCard, FindReplaceRequest, FindReplaceResult, MediaReport } from '@basalt/core';
+export type { DuplicateGroup, EmptyCard, FindReplaceRequest, FindReplaceResult, MediaReport };
 import type { Backlink, FileEntry, Graph, HiveSettings, SearchResult, TreeNode, UnlinkedMention, QueryRow, NoteQuery, PropertyInfo, DeckNode, ReviewRating, StudyStep, CardInfo, CardRow, CustomStudy, FlagNumber, ReviewStats, StatsRange, StudySession } from '@basalt/core/browser';
 import type { ProviderConfig, ChatMessage, SemanticHit, ProviderKind, ChatImage, IllustrationKind, FlashcardStyle } from '@basalt/ai/types-only';
 export type { ChatImage, IllustrationKind, FlashcardStyle };
@@ -366,6 +368,16 @@ export interface BasaltApi {
     customStudy(choice: CustomStudy): Promise<StudySession | null>;
     /** Appends card lines under “## Flashcards” and tags the note #cards if needed; resolves with its card count. */
     addCards(notePath: string, lines: string[]): Promise<number>;
+    /** Replaces text in the cards a search finds (or counts, with `dryRun`). */
+    findReplace(req: FindReplaceRequest): Promise<FindReplaceResult>;
+    /** Notes that share a front, among the cards a search finds. */
+    duplicates(query: string): Promise<DuplicateGroup[]>;
+    /** For each card being written, cards in other notes of its deck with the same front. */
+    duplicatesOf(notePath: string, items: { front: string; deck: string; line: number }[]): Promise<{ line: number; others: { notePath: string; line: number }[] }[]>;
+    /** Missing pictures and sounds, and imported ones nothing uses. */
+    checkMedia(): Promise<MediaReport>;
+    /** Cards with history that their note no longer makes. */
+    emptyCards(): Promise<EmptyCard[]>;
     /** Asks for an Anki package (.apkg, .colpkg) or a CSV / text file to import. */
     pickImport(): Promise<{ token: string; name: string; kind: 'package' | 'text' } | null>;
     /** Imports the file `pickImport` chose. */

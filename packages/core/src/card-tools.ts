@@ -126,7 +126,8 @@ export interface DuplicateGroup {
   cards: { id: string; notePath: string; line: number; deck: string }[];
 }
 
-const plain = (s: string) =>
+/** A front as duplicates are compared: plain text, one space, any case. */
+export const plainFront = (s: string) =>
   stripHtml(s)
     .replace(/[*_`~=]+/g, '')
     .replace(/\s+/g, ' ')
@@ -157,28 +158,28 @@ export function findDuplicates(store: ReviewStore, query = ''): DuplicateGroup[]
     if (seen.has(source)) continue;
     seen.add(source);
     const front = cardFront(store, c);
-    const k = plain(front);
+    const k = plainFront(front);
     if (!k) continue;
-    const g = groups.get(k) ?? { front: plain(front).length > 120 ? `${stripHtml(front).trim().slice(0, 117)}…` : stripHtml(front).trim(), cards: [] };
+    const g = groups.get(k) ?? { front: k.length > 120 ? `${stripHtml(front).trim().slice(0, 117)}…` : stripHtml(front).trim(), cards: [] };
     g.cards.push({ id: c.id, notePath: c.notePath, line: c.line, deck: c.deck });
     groups.set(k, g);
   }
   return [...groups.values()].filter((g) => g.cards.length > 1).sort((a, b) => b.cards.length - a.cards.length || a.front.localeCompare(b.front));
 }
 
-/** Cards elsewhere in the deck with the same front, for a warning while writing one. */
-export function duplicatesOf(store: ReviewStore, front: string, deck: string, except?: { notePath: string; line: number }): { notePath: string; line: number }[] {
-  const k = plain(front);
+/** Cards in other notes of the deck with the same front, for a warning while writing one. */
+export function duplicatesOf(store: ReviewStore, front: string, deck: string, exceptNote?: string): { notePath: string; line: number }[] {
+  const k = plainFront(front);
   if (!k) return [];
   const out: { notePath: string; line: number }[] = [];
   const seen = new Set<string>();
   for (const c of store.cards()) {
     if (c.kind === 'occlusion' || c.deck !== deck) continue;
-    if (except && c.notePath === except.notePath && c.line <= except.line && except.line <= c.endLine) continue;
+    if (c.notePath === exceptNote) continue;
     const source = `${c.notePath}\u0000${c.key}`;
     if (seen.has(source)) continue;
     seen.add(source);
-    if (plain(cardFront(store, c)) === k) out.push({ notePath: c.notePath, line: c.line });
+    if (plainFront(cardFront(store, c)) === k) out.push({ notePath: c.notePath, line: c.line });
   }
   return out;
 }
@@ -199,7 +200,7 @@ export function checkMedia(store: ReviewStore): MediaReport {
   const cardNotes = new Set(store.cards().map((c) => c.notePath));
   for (const path of cardNotes) {
     for (const e of hive.notes.get(path)?.embeds ?? []) {
-      if (MEDIA.test(e.target) && !hive.resolve(e.target, path)) report.missing.push({ notePath: path, target: e.target, line: e.line - 1 });
+      if (MEDIA.test(e.target) && !hive.resolve(e.target, path)) report.missing.push({ notePath: path, target: e.target, line: e.line });
     }
   }
   for (const c of store.cards()) {
