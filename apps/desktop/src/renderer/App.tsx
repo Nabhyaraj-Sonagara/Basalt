@@ -95,7 +95,7 @@ function Workspace() {
     if (!popout) void loadPlugins();
   }, [root, popout]);
   return (
-    <div className={`workspace${leftOpen ? '' : ' no-left'}${rightOpen ? '' : ' no-right'}`}>
+    <div className={`workspace${leftOpen ? '' : ' no-left'}${rightOpen ? '' : ' no-right'}${statusBar ? '' : ' no-status'}`}>
       {leftOpen ? <Sidebar /> : null}
       <main className="panes" style={{ gridTemplateColumns: `repeat(${panes.length}, minmax(0, 1fr))` }}>
         {panes.map((p) => (

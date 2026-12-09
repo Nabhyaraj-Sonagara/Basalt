@@ -33,6 +33,7 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
 .panes { display: grid; min-width: 0; min-height: 0; }
 .edge-toggles { position: absolute; right: var(--space-2); bottom: 30px; display: flex; gap: 2px; z-index: 5; opacity: .55; }
 .edge-toggles:hover { opacity: 1; }
+.workspace.no-status .edge-toggles { bottom: var(--space-1); }
 
 /* ---------- sidebar ---------- */
 .sidebar {
@@ -270,6 +271,8 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
 
 /* ---------- right panel ---------- */
 .right-panel { border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; min-height: 0; padding: var(--space-2) var(--space-2) 0; }
+/* Keep the panel's last controls (the assistant's Send/Stop) clear of the sidebar toggles in the corner. */
+.right-panel { padding-bottom: 36px; }
 .panel-title { font: var(--type-label); letter-spacing: var(--type-label-tracking); text-transform: uppercase; color: var(--ink-muted); padding: var(--space-3) var(--space-2) var(--space-2); }
 .panel-body { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--space-2) var(--space-4); display: flex; flex-direction: column; }
 .panel-body > .bs-empty { min-height: 200px; }
@@ -322,6 +325,18 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
 .assistant-input { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-2); }
 .assistant-input textarea { height: auto; padding: var(--space-2); resize: vertical; font: var(--type-prose-small); }
 .assistant-input .bs-btn { align-self: flex-end; }
+
+/* Thinking: a honey hexagon rolling over uneven ground. hex-bob is generated so the
+   hexagon always rests on the ground line; with reduced motion it sits still. */
+.hex-roller { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--type-caption); color: var(--ink-muted); }
+.hex-roller svg { display: block; flex: none; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 58px, transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 58px, transparent); }
+.hex-ground { fill: none; stroke: var(--ink-muted); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; animation: hex-ground 3.2s linear infinite; }
+.hex-bob { transform: translateY(11.7px); animation: hex-bob 3.2s linear infinite; }
+.hex-spin { fill: var(--honey); stroke: var(--stone); stroke-width: 1.25; stroke-linejoin: round; transform-box: fill-box; transform-origin: center; animation: hex-spin 3.2s linear infinite; }
+@keyframes hex-ground { to { transform: translateX(-84px); } }
+@keyframes hex-spin { to { transform: rotate(720deg); } }
+@keyframes hex-bob {0%{transform:translateY(11.7px)}2.38%{transform:translateY(10.9px)}4.76%{transform:translateY(10.8px)}7.14%{transform:translateY(10.7px)}9.52%{transform:translateY(10.9px)}11.9%{transform:translateY(10.9px)}14.29%{transform:translateY(11.0px)}16.67%{transform:translateY(11.8px)}19.05%{transform:translateY(12.8px)}21.43%{transform:translateY(12.6px)}23.81%{transform:translateY(13.1px)}26.19%{transform:translateY(14.2px)}28.57%{transform:translateY(14.9px)}30.95%{transform:translateY(15.1px)}33.33%{transform:translateY(15.9px)}35.71%{transform:translateY(16.5px)}38.1%{transform:translateY(16.4px)}40.48%{transform:translateY(16.2px)}42.86%{transform:translateY(15.1px)}45.24%{transform:translateY(14.6px)}47.62%{transform:translateY(14.8px)}50%{transform:translateY(14.7px)}52.38%{transform:translateY(14.5px)}54.76%{transform:translateY(14.3px)}57.14%{transform:translateY(14.8px)}59.52%{transform:translateY(15.9px)}61.9%{transform:translateY(15.5px)}64.29%{transform:translateY(15.7px)}66.67%{transform:translateY(15.3px)}69.05%{transform:translateY(14.5px)}71.43%{transform:translateY(14.4px)}73.81%{transform:translateY(14.2px)}76.19%{transform:translateY(13.3px)}78.57%{transform:translateY(12.9px)}80.95%{transform:translateY(13.0px)}83.33%{transform:translateY(13.8px)}85.71%{transform:translateY(14.2px)}88.1%{transform:translateY(14.0px)}90.48%{transform:translateY(14.5px)}92.86%{transform:translateY(14.2px)}95.24%{transform:translateY(13.7px)}97.62%{transform:translateY(13.2px)}100%{transform:translateY(11.7px)}}
+
 
 /* ---------- overlays ---------- */
 .overlay { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; z-index: 50; }

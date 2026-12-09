@@ -36,6 +36,16 @@ const fakeModel = createServer((req, res) => {
       const body = JSON.parse(raw);
       modelRequests.push(body);
       const system = body.messages[0].content;
+      if (/take your time/i.test(body.messages.at(-1).content)) {
+        // A reasoning model: it thinks inline for a while before answering.
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        const send = (content) => res.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+        send('<think>\nWeighing the options');
+        return void setTimeout(() => {
+          send('</think>\n\nSlow and **steady**.');
+          res.end('data: [DONE]\n\n');
+        }, 2500);
+      }
       const answer = /mind map/i.test(system) ? '# Welcome\n\n- Try things\n  - Comb view\n- Install' : 'Here it is:\n```mermaid\nflowchart TD\n  A["Idea"] --> B["Ship"]\n```';
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: answer } }] })}\n\n`);
@@ -524,6 +534,30 @@ await step('ask the assistant to map a note', async () => {
   assert.match(md, /^source: "\[\[Welcome\]\]"$/m);
   assert.match(md, /^- Try things\n  - Comb view\n- Install$/m);
   assert.match(modelRequests.at(-1).messages[1].content, /Welcome to your hive/);
+});
+
+await step('assistant panel: model first, rolling loader while thinking, controls clear of the toggles', async () => {
+  await page.keyboard.press(`${mod}+J`);
+  const panel = page.locator('.assistant');
+  await panel.waitFor();
+  const options = await panel.locator('.assistant-head select option').allInnerTexts();
+  assert.ok(options.includes('llava:13b · Ollama'), `the model comes first: ${options.join(' | ')}`);
+  await panel.locator('.assistant-head select').selectOption({ label: 'llava:13b · Ollama' });
+  await page.locator('.assistant-input textarea').fill('Take your time with this one');
+  await page.locator('.assistant-input button:has-text("Send")').click();
+  await page.locator('.msg-assistant .hex-roller').waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('.msg-assistant .msg-body').last().isVisible(), false, 'raw <think> text stays hidden');
+  const stop = await page.locator('.assistant-input button:has-text("Stop")').boundingBox();
+  for (const t of await page.locator('.edge-toggles button').all()) {
+    const b = await t.boundingBox();
+    const overlap = b.x < stop.x + stop.width && stop.x < b.x + b.width && b.y < stop.y + stop.height && stop.y < b.y + b.height;
+    assert.ok(!overlap, 'Stop is not under the sidebar toggles');
+  }
+  await shot('22b-assistant-thinking');
+  await page.locator('.msg-assistant strong', { hasText: 'steady' }).waitFor({ timeout: 8000 });
+  assert.equal(await page.locator('.msg-assistant .hex-roller').count(), 0);
+  assert.doesNotMatch(await page.locator('.msg-assistant .msg-body').last().innerText(), /think|Weighing/);
+  await page.locator('.assistant-head button:has-text("Clear")').click();
 });
 
 await step('HTML page: create, run, and edit the source', async () => {
