@@ -160,6 +160,11 @@ const deckQuery = (v: unknown) => {
   return d ? `deck:"${d.replace(/"/g, '')}" ` : '';
 };
 
+/** Plugins that asked to reschedule answers, and their unanswered questions. */
+const schedulers = new Set<string>();
+const asks = new Map<number, (due: number | null) => void>();
+let askSeq = 0;
+
 const HANDLERS: Record<string, Handler> = {
   'commands.add': (id, p) => {
     const r = running.get(id);
@@ -266,6 +271,20 @@ const HANDLERS: Record<string, Handler> = {
     if (!Array.isArray(p.cards) || !p.cards.length || p.cards.length > 500) throw new Error('"cards" must be a list of 1 to 500 card lines');
     return api().review.addCards(path, p.cards.map((c, i) => text(c, `cards[${i}]`, 20_000)));
   },
+  'cards.scheduler': (id) => {
+    need(id, 'write');
+    if (!running.has(id)) throw new Error('A scheduler can only be set from a plugin’s main script');
+    schedulers.add(id);
+    return true;
+  },
+  'cards.scheduled': (_id, p) => {
+    const done = asks.get(Number(p.ask));
+    if (done) {
+      asks.delete(Number(p.ask));
+      done(typeof p.due === 'number' && Number.isFinite(p.due) ? p.due : null);
+    }
+    return true;
+  },
   'editor.insert': (id, p) => {
     need(id, 'write');
     const tab = activeTab();
@@ -323,4 +342,39 @@ export function cardAnswered(card: string, rating: ReviewRating, ms: number): vo
   for (const [pid, r] of running) {
     if (getState().pluginsEnabled[pid]?.includes('read')) r.frame.contentWindow?.postMessage({ basalt: 1, event: 'card-answered', data: { card, rating, ms } }, '*');
   }
+}
+
+export interface ScheduleQuestion {
+  card: string;
+  deck: string;
+  rating: ReviewRating;
+  state: string;
+  reps: number;
+  lapses: number;
+  /** When Basalt would show the card again after this answer (epoch ms). */
+  due: number;
+  /** The same for each answer. */
+  next: Record<ReviewRating, number>;
+}
+
+/**
+ * Asks plugins that set a scheduler when a card should come back after an answer. The first plugin
+ * to give a time in the future wins; none (or no answer within 2 seconds) keeps Basalt's time.
+ */
+export async function scheduleWithPlugins(q: ScheduleQuestion): Promise<number | undefined> {
+  for (const pid of schedulers) {
+    const r = running.get(pid);
+    if (!r || !getState().pluginsEnabled[pid]?.includes('write')) {
+      if (!r) schedulers.delete(pid);
+      continue;
+    }
+    const ask = ++askSeq;
+    const due = await new Promise<number | null>((resolve) => {
+      asks.set(ask, resolve);
+      r.frame.contentWindow?.postMessage({ basalt: 1, event: 'schedule', ask, data: q }, '*');
+      setTimeout(() => asks.delete(ask) && resolve(null), 2000);
+    });
+    if (due != null && due > Date.now()) return Math.round(due);
+  }
+  return undefined;
 }

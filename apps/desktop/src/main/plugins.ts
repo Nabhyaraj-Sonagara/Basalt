@@ -92,6 +92,7 @@ export const SDK_JS = `(() => {
   const pending = new Map();
   const commands = new Map();
   const listeners = {};
+  let scheduleFn = null;
   const call = (method, params) =>
     new Promise((resolve, reject) => {
       const id = ++seq;
@@ -111,6 +112,11 @@ export const SDK_JS = `(() => {
     } else if (m.event === 'command') {
       const run = commands.get(m.command);
       if (run) Promise.resolve().then(run).catch((err) => call('ui.toast', { message: String(err && err.message || err), tone: 'danger' }));
+    } else if (m.event === 'schedule') {
+      Promise.resolve()
+        .then(() => (scheduleFn ? scheduleFn(m.data) : null))
+        .then((v) => call('cards.scheduled', { ask: m.ask, due: v instanceof Date ? v.getTime() : typeof v === 'number' ? v : null }))
+        .catch(() => call('cards.scheduled', { ask: m.ask, due: null }));
     } else if (m.event) {
       for (const f of listeners[m.event] || []) f(m.data);
     }
@@ -142,6 +148,10 @@ export const SDK_JS = `(() => {
       due: (deck) => call('cards.due', { deck: deck || '' }),
       stats: (opts) => call('cards.stats', opts || {}),
       add: (path, cards) => call('cards.add', { path, cards: Array.isArray(cards) ? cards : [cards] }),
+      onSchedule(fn) {
+        scheduleFn = fn;
+        return call('cards.scheduler', {});
+      },
     },
     ui: {
       toast: (message, tone) => call('ui.toast', { message, tone }),

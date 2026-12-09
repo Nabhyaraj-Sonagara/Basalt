@@ -4,7 +4,18 @@
 // log (one file per device per month, see review-store.ts), and the state of every card is
 // rebuilt by replaying all events in time order through FSRS. Replay is deterministic, so
 // devices that have synced the same events agree on every card, whatever order they arrived in.
-import { fsrs, createEmptyCard, Rating, State, type Card as FsrsCard, type FSRS, type Grade, type StepUnit } from 'ts-fsrs';
+import {
+  ConvertStepUnitToMinutes,
+  createEmptyCard,
+  fsrs,
+  get_fuzz_range,
+  Rating,
+  State,
+  type Card as FsrsCard,
+  type FSRS,
+  type Grade,
+  type StepUnit,
+} from 'ts-fsrs';
 import { hashText, inDeck, type CardRecord } from './cards';
 
 export type ReviewRating = 1 | 2 | 3 | 4;
@@ -22,7 +33,8 @@ interface EventBase {
   card: string;
 }
 export type ReviewEvent =
-  | (EventBase & { k: 'review'; r: ReviewRating; ms?: number })
+  /** `due` (epoch ms) replaces the scheduled due time, when a plugin rescheduled the answer. */
+  | (EventBase & { k: 'review'; r: ReviewRating; ms?: number; due?: number })
   | (EventBase & { k: 'bury' | 'unbury' | 'suspend' | 'unsuspend' })
   | (EventBase & { k: 'flag'; f: FlagNumber })
   /** Set due date: due at `at`; with `ivl`, the interval is reset to that many days too. */
@@ -76,6 +88,35 @@ export interface ReviewPreset {
   autoplay: boolean;
   /** When replaying the answer side, play the question's sounds too. */
   replayQuestion: boolean;
+  /** Which scheduler sets intervals. Memory state (stability, difficulty) is FSRS's either way. */
+  algorithm: 'fsrs' | 'sm2';
+  /** FSRS parameters from the optimizer; empty means the defaults. */
+  weights: number[];
+  /** Reviews before this day (epoch ms, 0 = none) are left out when optimizing. */
+  optimizeFrom: number;
+  /** SM-2: ease a card starts with, as a factor (2.5 = 250%). */
+  startingEase: number;
+  /** SM-2: extra multiplier for Easy. */
+  easyBonus: number;
+  /** SM-2: multiplier for every review interval. */
+  intervalModifier: number;
+  /** SM-2: multiplier for Hard. */
+  hardInterval: number;
+  /** SM-2: share of the old interval kept after a lapse (0 = start again at the minimum). */
+  newInterval: number;
+  /** SM-2: shortest interval after a lapse, days. */
+  minInterval: number;
+  /** SM-2: days after the last learning step, and after Easy on a new card. */
+  graduatingInterval: number;
+  easyInterval: number;
+  /** Pick the least busy day within the fuzz range for each review. */
+  loadBalance: boolean;
+  /** Load per weekday, Sunday first: 1 normal, 0.5 reduced, 0 as little as possible. */
+  easyDays: number[];
+  /** Auto advance: seconds before the answer is shown, and before the action below (0 = off). */
+  autoAdvanceQuestionSecs: number;
+  autoAdvanceAnswerSecs: number;
+  autoAdvanceAction: 'again' | 'hard' | 'good' | 'bury';
 }
 
 export interface NamedPreset extends ReviewPreset {
@@ -138,6 +179,22 @@ export const DEFAULT_PRESET: ReviewPreset = {
   showTimer: false,
   autoplay: true,
   replayQuestion: true,
+  algorithm: 'fsrs',
+  weights: [],
+  optimizeFrom: 0,
+  startingEase: 2.5,
+  easyBonus: 1.3,
+  intervalModifier: 1,
+  hardInterval: 1.2,
+  newInterval: 0,
+  minInterval: 1,
+  graduatingInterval: 1,
+  easyInterval: 4,
+  loadBalance: true,
+  easyDays: [1, 1, 1, 1, 1, 1, 1],
+  autoAdvanceQuestionSecs: 0,
+  autoAdvanceAnswerSecs: 0,
+  autoAdvanceAction: 'bury',
 };
 
 export const DEFAULT_REVIEW_SETTINGS: ReviewSettings = {
@@ -180,19 +237,22 @@ export function parseSteps(s: string): StepUnit[] {
 }
 
 const schedulers = new Map<string, FSRS>();
-export function scheduler(p: Pick<ReviewPreset, 'retention' | 'maxInterval' | 'learningSteps' | 'relearningSteps'>): FSRS {
-  const key = `${p.retention}|${p.maxInterval}|${p.learningSteps}|${p.relearningSteps}`;
+type SchedulerOptions = Pick<ReviewPreset, 'retention' | 'maxInterval' | 'learningSteps' | 'relearningSteps'> & { weights?: number[] };
+export function scheduler(p: SchedulerOptions, fuzz = true): FSRS {
+  const w = p.weights?.length ? p.weights : undefined;
+  const key = `${p.retention}|${p.maxInterval}|${p.learningSteps}|${p.relearningSteps}|${fuzz}|${w?.join(',') ?? ''}`;
   let f = schedulers.get(key);
   if (!f) {
     f = fsrs({
       request_retention: Math.min(0.99, Math.max(0.7, p.retention)),
       maximum_interval: Math.max(1, Math.round(p.maxInterval)),
-      enable_fuzz: true,
+      enable_fuzz: fuzz,
       enable_short_term: true,
       learning_steps: parseSteps(p.learningSteps),
       relearning_steps: parseSteps(p.relearningSteps),
+      ...(w ? { w } : {}),
     });
-    if (schedulers.size > 32) schedulers.clear();
+    if (schedulers.size > 64) schedulers.clear();
     schedulers.set(key, f);
   }
   return f;
@@ -241,6 +301,8 @@ export interface CardState {
   pos?: number;
   /** Lapsed often enough to be a leech. */
   leech?: boolean;
+  /** SM-2 ease factor (2.5 = 250%), once the card has been answered under SM-2. */
+  ease?: number;
 }
 
 export interface ReviewEntry {
@@ -267,14 +329,211 @@ export function isLeechLapse(lapses: number, threshold: number): boolean {
   return (lapses - threshold) % Math.max(1, Math.floor(threshold / 2)) === 0;
 }
 
+// ---------- scheduling an answer ----------
+
+const DAY = 86400000;
+
+/** Review cards due on each study day (day number → count), for the load balancer. */
+export type DayLoad = Map<number, number>;
+
+export const dayNumber = (t: number, hour: number): number => Math.round(dayStart(t, hour) / DAY);
+
+/** The day a card adds to the load: review cards that aren't suspended. */
+export function loadDay(s: CardState, hour: number): number | null {
+  return s.fsrs.state === State.Review && !s.suspended ? dayNumber(s.fsrs.due.getTime(), hour) : null;
+}
+
+/** Whether intervals are picked here (by load and easy days) rather than fuzzed by FSRS. */
+const picksDays = (p: ReviewPreset) => p.loadBalance !== false || (p.easyDays ?? []).some((w) => w !== 1);
+
+/** 0–1 from a string, stable everywhere. */
+function jitter(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 10007) / 10007;
+}
+
+/**
+ * Picks a review interval within the fuzz range of `ivl`: the day with the fewest reviews due,
+ * weighed by the easy-days setting (a day at 0.5 counts as twice as busy). A little stable noise
+ * spreads cards answered together across days of equal load, as fuzz would.
+ */
+export function balanceInterval(
+  ivl: number,
+  elapsedDays: number,
+  t: number,
+  p: Pick<ReviewPreset, 'maxInterval' | 'loadBalance' | 'easyDays'>,
+  hour: number,
+  load: DayLoad | undefined,
+  seed: string,
+): number {
+  if (ivl < 3) return ivl;
+  const { min_ivl, max_ivl } = get_fuzz_range(ivl, Math.max(0, elapsedDays), Math.max(1, p.maxInterval));
+  let best = ivl;
+  let bestScore = Infinity;
+  for (let d = min_ivl; d <= max_ivl; d++) {
+    const at = t + d * DAY;
+    const w = p.easyDays?.[new Date(at).getDay()] ?? 1;
+    const n = p.loadBalance !== false && load ? (load.get(dayNumber(at, hour)) ?? 0) : 0;
+    const score = ((n + 1) / Math.max(0.02, w)) * (1 + 0.15 * jitter(`${seed}:${d}`));
+    if (score < bestScore) {
+      bestScore = score;
+      best = d;
+    }
+  }
+  return best;
+}
+
+const stepMinutes = (s: string) => parseSteps(s).map((x) => ConvertStepUnitToMinutes(x));
+
+/** Minutes for Hard on learning step `i`: between the first two steps, or 1.5× a single one. */
+function hardDelay(steps: number[], i: number): number {
+  if (i === 0) return steps.length > 1 ? (steps[0] + steps[1]) / 2 : Math.min(steps[0] * 1.5, steps[0] + 1440);
+  return steps[i] ?? steps.at(-1)!;
+}
+
+/**
+ * SM-2 as Anki's manual describes it: learning steps, then intervals that grow by the card's
+ * ease, which answers nudge (Again −20%, Hard −15%, Easy +15%, never below 130%).
+ * Returns the card with its interval in whole days (before fuzz) and the new ease.
+ */
+export function sm2Next(p: ReviewPreset, s: CardState, t: number, r: ReviewRating, hour: number): { card: FsrsCard; ease: number; review: boolean } {
+  const c: FsrsCard = { ...s.fsrs };
+  let ease = s.ease ?? p.startingEase ?? 2.5;
+  const max = Math.max(1, Math.round(p.maxInterval));
+  const elapsed = c.last_review ? Math.max(0, daysBetween(c.last_review.getTime(), t, hour)) : 0;
+  const at = (mins: number) => new Date(t + Math.round(mins * 60000));
+  const graduate = (days: number) => {
+    c.state = State.Review;
+    c.learning_steps = 0;
+    c.scheduled_days = Math.min(max, Math.max(1, Math.round(days)));
+    return true;
+  };
+  let review = false;
+  if (c.state === State.New || c.state === State.Learning) {
+    const steps = stepMinutes(p.learningSteps);
+    const i = c.state === State.New ? 0 : c.learning_steps;
+    if (r === 4 || !steps.length) review = graduate(r === 4 ? p.easyInterval : p.graduatingInterval);
+    else if (r === 1) {
+      c.state = State.Learning;
+      c.learning_steps = 0;
+      c.due = at(steps[0]);
+    } else if (r === 2) {
+      c.state = State.Learning;
+      c.learning_steps = i;
+      c.due = at(hardDelay(steps, i));
+    } else if (i + 1 < steps.length) {
+      c.state = State.Learning;
+      c.learning_steps = i + 1;
+      c.due = at(steps[i + 1]);
+    } else review = graduate(p.graduatingInterval);
+  } else if (c.state === State.Relearning) {
+    const steps = stepMinutes(p.relearningSteps);
+    const i = c.learning_steps;
+    // While relearning, scheduled_days holds the interval the card returns to.
+    const back = Math.max(1, c.scheduled_days);
+    if (r === 4 || !steps.length) review = graduate(r === 4 ? back + 1 : back);
+    else if (r === 1) {
+      c.learning_steps = 0;
+      c.due = at(steps[0]);
+    } else if (r === 2) c.due = at(hardDelay(steps, i));
+    else if (i + 1 < steps.length) {
+      c.learning_steps = i + 1;
+      c.due = at(steps[i + 1]);
+    } else review = graduate(back);
+  } else {
+    const ivl = Math.max(1, c.scheduled_days);
+    const late = Math.max(0, elapsed - ivl);
+    const mod = p.intervalModifier || 1;
+    if (r === 1) {
+      c.lapses += 1;
+      ease = Math.max(1.3, ease - 0.2);
+      const lapsed = Math.min(max, Math.max(Math.max(1, p.minInterval), Math.round(ivl * (p.newInterval || 0))));
+      const steps = stepMinutes(p.relearningSteps);
+      if (steps.length) {
+        c.state = State.Relearning;
+        c.learning_steps = 0;
+        c.scheduled_days = lapsed;
+        c.due = at(steps[0]);
+      } else review = graduate(lapsed);
+    } else {
+      const hard = Math.max(p.hardInterval > 1 ? ivl + 1 : 1, ivl * p.hardInterval * mod);
+      const good = Math.max(hard + 1, (ivl + late / 2) * ease * mod);
+      const easy = Math.max(good + 1, (ivl + late) * ease * mod * (p.easyBonus || 1.3));
+      if (r === 2) ease = Math.max(1.3, ease - 0.15);
+      if (r === 4) ease += 0.15;
+      review = graduate(r === 2 ? hard : r === 3 ? good : easy);
+    }
+  }
+  return { card: c, ease, review };
+}
+
+/** Context for scheduling: the card id (for stable noise) and the current load per day. */
+export interface ScheduleContext {
+  id: string;
+  hour: number;
+  load?: DayLoad;
+}
+
+/** The card after an answer, under the preset's scheduler, load balancer and easy days. */
+export function scheduleAnswer(
+  p: ReviewPreset,
+  s: CardState,
+  t: number,
+  r: ReviewRating,
+  ctx: ScheduleContext,
+  due?: number,
+): { card: FsrsCard; ease?: number } {
+  const last = s.fsrs.last_review?.getTime();
+  const elapsed = last != null ? Math.max(0, daysBetween(last, t, ctx.hour)) : 0;
+  const seed = `${ctx.id}:${s.fsrs.reps}`;
+  let card: FsrsCard;
+  let ease: number | undefined;
+  if (p.algorithm === 'sm2') {
+    const res = sm2Next(p, s, t, r, ctx.hour);
+    card = res.card;
+    ease = res.ease;
+    if (res.review) {
+      const days = balanceInterval(card.scheduled_days, elapsed, t, p, ctx.hour, ctx.load, seed);
+      card.scheduled_days = days;
+      card.due = new Date(t + days * DAY);
+    }
+    // Memory state still follows FSRS, so retrievability and stats mean the same thing.
+    const f = scheduler(p);
+    const mem = s.fsrs.state === State.New ? null : { stability: s.fsrs.stability, difficulty: s.fsrs.difficulty };
+    const next = f.next_state(mem, elapsed, r);
+    card.stability = next.stability;
+    card.difficulty = next.difficulty;
+    card.reps = s.fsrs.reps + 1;
+    card.elapsed_days = elapsed;
+    card.last_review = new Date(t);
+  } else if (!picksDays(p)) {
+    card = scheduler(p).next(s.fsrs, new Date(t), r as Grade).card;
+  } else {
+    card = scheduler(p, false).next(s.fsrs, new Date(t), r as Grade).card;
+    if (card.state === State.Review && card.scheduled_days >= 3) {
+      const days = balanceInterval(card.scheduled_days, elapsed, t, p, ctx.hour, ctx.load, seed);
+      card.scheduled_days = days;
+      card.due = new Date(t + days * DAY);
+    }
+  }
+  if (due != null && Number.isFinite(due) && due > t) {
+    card.due = new Date(due);
+    if (card.state === State.Review) card.scheduled_days = Math.max(1, Math.round((due - t) / DAY));
+  }
+  return { card, ease };
+}
+
 /** Applies one event to a card's state. Returns the review entry for answers. */
-export function applyEvent(preset: ReviewPreset, state: CardState, ev: ReviewEvent, hour: number): ReviewEntry | null {
+export function applyEvent(preset: ReviewPreset, state: CardState, ev: ReviewEvent, hour: number, load?: DayLoad): ReviewEntry | null {
   switch (ev.k) {
     case 'review': {
       const before = stateName(state.fsrs.state);
       const lapsesBefore = state.fsrs.lapses;
-      const next = scheduler(preset).next(state.fsrs, new Date(ev.t), ev.r as Grade).card;
+      const res = scheduleAnswer(preset, state, ev.t, ev.r, { id: ev.card, hour, load }, ev.due);
+      const next = res.card;
       state.fsrs = next;
+      if (res.ease != null) state.ease = res.ease;
       state.lastRating = ev.r;
       state.introduced ??= ev.t;
       state.buriedUntil = undefined;
@@ -343,6 +602,7 @@ export function applyEvent(preset: ReviewPreset, state: CardState, ev: ReviewEve
         state.leech = undefined;
       }
       state.fsrs = c;
+      state.ease = undefined;
       state.buriedUntil = undefined;
       return null;
     }
@@ -354,12 +614,23 @@ export function applyEvent(preset: ReviewPreset, state: CardState, ev: ReviewEve
   }
 }
 
+/** Applies an event and keeps the per-day load up to date. */
+export function applyTracked(preset: ReviewPreset, state: CardState, ev: ReviewEvent, hour: number, load: DayLoad): ReviewEntry | null {
+  const before = loadDay(state, hour);
+  if (before != null) load.set(before, Math.max(0, (load.get(before) ?? 0) - 1));
+  const entry = applyEvent(preset, state, ev, hour, load);
+  const after = loadDay(state, hour);
+  if (after != null) load.set(after, (load.get(after) ?? 0) + 1);
+  return entry;
+}
+
 /** Rebuilds every card's state from the log. `deckOf` gives a card's deck, for its preset. */
 export function replay(
   events: ReviewEvent[],
   settings: ReviewSettings,
   deckOf: (card: string) => string | undefined = () => undefined,
-): { states: Map<string, CardState>; reviews: ReviewEntry[] } {
+): { states: Map<string, CardState>; reviews: ReviewEntry[]; load: DayLoad } {
+  const load: DayLoad = new Map();
   const undone = new Set(events.filter((e) => e.k === 'undo').map((e) => (e as { of: string }).of));
   const states = new Map<string, CardState>();
   const reviews: ReviewEntry[] = [];
@@ -374,23 +645,32 @@ export function replay(
     if (ev.k === 'undo' || undone.has(ev.id)) continue;
     let s = states.get(ev.card);
     if (!s) states.set(ev.card, (s = newCardState(ev.t)));
-    const entry = applyEvent(preset(ev.card), s, ev, settings.dayStartHour);
+    const entry = applyTracked(preset(ev.card), s, ev, settings.dayStartHour, load);
     if (entry) reviews.push(entry);
   }
-  return { states, reviews };
+  return { states, reviews, load };
 }
 
 /** What each answer would do: the due time per rating. */
-export function previewAnswers(state: CardState | undefined, now: number, preset: ReviewPreset): Record<ReviewRating, number> {
-  const f = scheduler(preset);
-  const card = state?.fsrs ?? createEmptyCard<FsrsCard>(new Date(now));
-  const p = f.repeat(card, new Date(now));
-  return {
-    1: p[Rating.Again].card.due.getTime(),
-    2: p[Rating.Hard].card.due.getTime(),
-    3: p[Rating.Good].card.due.getTime(),
-    4: p[Rating.Easy].card.due.getTime(),
-  };
+export function previewAnswers(
+  state: CardState | undefined,
+  now: number,
+  preset: ReviewPreset,
+  ctx: ScheduleContext = { id: '', hour: 4 },
+): Record<ReviewRating, number> {
+  const s = state ?? newCardState(now);
+  const out = {} as Record<ReviewRating, number>;
+  for (const r of [1, 2, 3, 4] as ReviewRating[]) {
+    // The card's own day leaves the load while it is being answered, as in replay.
+    let load = ctx.load;
+    const own = loadDay(s, ctx.hour);
+    if (load && own != null) {
+      load = new Map(load);
+      load.set(own, Math.max(0, (load.get(own) ?? 0) - 1));
+    }
+    out[r] = scheduleAnswer(preset, s, now, r, { ...ctx, load }).card.due.getTime();
+  }
+  return out;
 }
 
 /** Probability of recall now (0–1), or null for unseen cards. */
@@ -426,6 +706,8 @@ export interface StudyCard {
   showTimer: boolean;
   autoplay: boolean;
   replayQuestion: boolean;
+  /** Auto advance: seconds on each side (0 = off) and what happens when the answer's time is up. */
+  autoAdvance: { question: number; answer: number; action: ReviewPreset['autoAdvanceAction'] };
   /** For cards a card type makes: the templates and styling to draw them with, and the note's tags. */
   face?: { front: string; back: string; css: string; tags: string[] };
 }

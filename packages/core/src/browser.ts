@@ -17,5 +17,6 @@ export * from './mindmap';
 export * from './cards';
 export * from './review';
 export * from './review-stats';
+export * from './fsrs-tools';
 export * from './card-types';
 export * from './occlusion';

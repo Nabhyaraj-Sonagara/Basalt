@@ -227,3 +227,13 @@ describe('card types in a hive', () => {
     expect(readFileSync(join(dir, 'Heart.md'), 'utf8')).toContain('## Flashcards\n\n```occlusion\nimage: b.png\nshapes:\n');
   });
 });
+
+describe('furigana filters', () => {
+  it('puts readings over the text before each bracket', async () => {
+    const { ruby } = await import('../src/card-types');
+    expect(ruby('日本語[にほんご]を 話[はな]す', 'furigana')).toBe('<ruby><rb>日本語</rb><rt>にほんご</rt></ruby>を<ruby><rb>話</rb><rt>はな</rt></ruby>す');
+    expect(ruby('日本語[にほんご]を 話[はな]す', 'kana')).toBe('にほんごをはなす');
+    expect(ruby('<b>漢字[かんじ]</b>', 'kanji')).toBe('<b>漢字</b>');
+    expect(ruby('hello[sound:a.mp3]', 'furigana')).toBe('hello[sound:a.mp3]');
+  });
+});

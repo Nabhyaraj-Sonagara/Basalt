@@ -365,8 +365,50 @@ export function parseCards(text: string, notePath: string, opts: { deck?: string
       { id: key, kind: 'basic', ord: 0, front, back },
       ...(sep.len === 3 ? [{ id: `${key}/r`, kind: 'reverse' as const, ord: 1, front: back, back: front }] : []),
     ]);
+    used.add(i);
   }
+  if (fm.frontmatter?.view === 'mindmap' && fm.frontmatter['mindmap-cards'] !== false) mindmapCards(lines, masked, used, add);
   return cards.sort((a, b) => a.line - b.line || a.ord - b.ord);
+}
+
+type AddCards = (start: number, end: number, source: string, blockId: string | undefined, make: (key: string) => Omit<CardRecord, 'key' | 'notePath' | 'line' | 'endLine' | 'deck' | 'blockId' | 'provisional'>[]) => void;
+
+const MIND_ITEM = /^(\s*)(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.*)$/;
+
+/**
+ * Mind maps (`view: mindmap`): every branch with children becomes a card that asks for them, with
+ * the path from the root as context. Branches that are cards already (`::`, clozes) are left alone.
+ */
+function mindmapCards(lines: string[], masked: string[], used: Set<number>, add: AddCards): void {
+  let root = '';
+  const items: { line: number; indent: number; text: string; id?: string; parent: number }[] = [];
+  const stack: number[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!masked[i]?.trim()) continue;
+    const h = /^#\s+(.+?)\s*#*\s*$/.exec(masked[i]);
+    if (h && !root) {
+      root = stripBlockId(lines[i]).text.replace(/^#\s+/, '').trim();
+      continue;
+    }
+    const m = MIND_ITEM.exec(masked[i].replace(/\t/g, '  '));
+    if (!m) continue;
+    const indent = m[1].length;
+    while (stack.length && items[stack.at(-1)!].indent >= indent) stack.pop();
+    const { text, id } = stripBlockId(lines[i]);
+    const body = MIND_ITEM.exec(text.replace(/\t/g, '  '))?.[2].trim() ?? '';
+    items.push({ line: i, indent, text: body, id, parent: stack.at(-1) ?? -1 });
+    stack.push(items.length - 1);
+  }
+  items.forEach((item, k) => {
+    const kids = items.filter((x) => x.parent === k);
+    if (!kids.length || !item.text || used.has(item.line) || /::|\{\{c\d/.test(item.text)) return;
+    const path: string[] = [];
+    for (let p = item.parent; p >= 0; p = items[p].parent) path.unshift(items[p].text);
+    if (root) path.unshift(root);
+    const front = `${path.length ? `${path.join(' › ')} › ` : ''}**${item.text}**`;
+    const back = kids.map((x) => `- ${x.text}`).join('\n');
+    add(item.line, item.line, `${[...path, item.text].join('\n')}\n?\n${back}`, item.id, (key) => [{ id: key, kind: 'basic', ord: 0, front, back }]);
+  });
 }
 
 /** Cards made by a card type from a note's fields (one note, one card per template or cloze). */

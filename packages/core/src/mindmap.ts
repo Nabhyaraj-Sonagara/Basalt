@@ -8,6 +8,8 @@ export interface MindNode {
   id: string;
   text: string;
   children: MindNode[];
+  /** A `^block-id` at the end of the line (a flashcard's id), kept out of the text. */
+  blockId?: string;
 }
 
 let seq = 0;
@@ -36,7 +38,9 @@ export function parseMindmap(text: string, fallbackTitle: string): MindNode {
     if (!m) continue;
     const indent = m[1].length;
     while (stack.length > 1 && stack[stack.length - 1].indent >= indent) stack.pop();
-    const node = mindNode(m[2].trim());
+    const id = /[ \t]\^([A-Za-z0-9-]+)[ \t]*$/.exec(m[2]);
+    const node = mindNode((id ? m[2].slice(0, id.index) : m[2]).trim());
+    if (id) node.blockId = id[1];
     stack[stack.length - 1].node.children.push(node);
     stack.push({ indent, node });
   }
@@ -51,7 +55,7 @@ export function serializeMindmap(root: MindNode, previous = ''): string {
   const lines: string[] = [];
   const walk = (n: MindNode, depth: number) => {
     for (const c of n.children) {
-      lines.push(`${'  '.repeat(depth)}- ${c.text.replace(/\n+/g, ' ')}`);
+      lines.push(`${'  '.repeat(depth)}- ${c.text.replace(/\n+/g, ' ')}${c.blockId ? ` ^${c.blockId}` : ''}`);
       walk(c, depth + 1);
     }
   };

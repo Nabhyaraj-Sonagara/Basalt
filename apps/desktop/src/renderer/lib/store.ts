@@ -87,6 +87,8 @@ export interface State {
   occlusion: { path?: string; line?: number; endLine?: number; data?: Occlusion } | null;
   /** The Anki import or export dialog; export can start from a deck or search. */
   cardsTransfer: { mode: 'import' } | { mode: 'export'; query?: string } | null;
+  /** The Add card dialog, with the note to add to. */
+  addCard: { path?: string } | null;
   /** Asks the Review tab to show its deck list with this deck chosen (`''` for none). */
   reviewDeck: string | null;
   toasts: Toast[];
@@ -149,6 +151,7 @@ let state: State = {
   generateCards: null,
   occlusion: null,
   cardsTransfer: null,
+  addCard: null,
   reviewDeck: null,
   toasts: [],
   prompt: null,

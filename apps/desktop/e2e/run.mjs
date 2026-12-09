@@ -1037,7 +1037,7 @@ await step('flashcards: draw image occlusion cards and study them', async () => 
   await page.waitForSelector('.study-card .io-reveal');
   assert.equal(await page.locator('.study-card .io-mask').count(), 2);
   await page.keyboard.press('3');
-  assert.match(read('Anatomy.md'), /\n```\n\^c-[a-z0-9]{6}\n/, 'the id goes on the line after the block');
+  assert.match(await readWhen('Anatomy.md', /\n```\n\^c-/), /\n```\n\^c-[a-z0-9]{6}\n/, 'the id goes on the line after the block');
   // Edit masks opens the editor on the block; switching the mode rewrites it in place.
   await page.waitForSelector('.study-card .io-masks');
   await page.locator('.study-more button', { hasText: 'Edit masks' }).click();
@@ -1170,6 +1170,95 @@ await step('flashcards: tools for duplicates, find and replace, media and statis
   await page.locator('.stats input[aria-label="Card search"]').fill('deck:Spanish');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => /\b3\b/.test(document.querySelector('.stat-tiles')?.textContent ?? ''));
+});
+
+await step('flashcards: scheduler options, optimizer, simulator and adding a card', async () => {
+  await clearToasts();
+  await palette('Study flashcards');
+  const geo = page.locator('.deck-row', { hasText: 'Geography' }).first();
+  await geo.click();
+  await page.locator('.deck-overview button', { hasText: 'Options' }).click();
+  const opts = page.locator('.dialog-deck-options');
+  await opts.waitFor();
+  await opts.locator('select[aria-label="Scheduler"]').selectOption('sm2');
+  await opts.locator('input[aria-label="Starting ease"]').waitFor();
+  await opts.locator('select[aria-label="Load on Sat"]').selectOption('0.5');
+  await opts.locator('.easy-days').scrollIntoViewIfNeeded();
+  await sleep(400);
+  await shot('44b-flashcards-sm2-easy-days');
+  const theme = await page.evaluate(() => document.documentElement.dataset.theme);
+  await page.keyboard.press(`${mod}+P`);
+  await page.keyboard.type('switch light and dark');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction((t) => document.documentElement.dataset.theme !== t, theme);
+  await sleep(300);
+  await shot('44c-flashcards-sm2-easy-days-other-theme');
+  await page.keyboard.press(`${mod}+P`);
+  await page.keyboard.type('switch light and dark');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction((t) => document.documentElement.dataset.theme === t, theme);
+  let preset = JSON.parse(read('.basalt/settings.json')).review.presets.find((p) => p.name === 'Geo slow');
+  assert.equal(preset.algorithm, 'sm2');
+  assert.deepEqual(preset.easyDays, [1, 1, 1, 1, 1, 1, 0.5]);
+  await opts.locator('select[aria-label="Scheduler"]').selectOption('fsrs');
+  await opts.locator('.fsrs-actions button', { hasText: /^Optimize$/ }).click();
+  await opts.locator('.fsrs-report', { hasText: 'needs at least 50 reviews' }).waitFor();
+  await opts.locator('button', { hasText: /^Simulate$/ }).click();
+  await opts.locator('.sim-result .stat-tile', { hasText: 'Cards studied' }).waitFor();
+  await opts.locator('.sim-result svg').first().waitFor();
+  await opts.locator('.sim-result').scrollIntoViewIfNeeded();
+  await page.mouse.move(5, 5);
+  await sleep(300);
+  await shot('45-flashcards-simulator');
+  const wide = await opts.locator('.dialog-scroll').evaluate((box) => {
+    if (box.scrollWidth <= box.clientWidth + 1) return [];
+    const right = box.getBoundingClientRect().right;
+    return [...box.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > right + 1).slice(0, 8).map((e) => `${e.tagName}.${e.className?.baseVal ?? e.className} [${e.getAttribute("aria-label")}] in ${e.parentElement?.className} ${Math.round(e.getBoundingClientRect().width)}px`);
+  });
+  assert.deepEqual(wide, [], 'the options fit without scrolling sideways');
+  await opts.locator('button', { hasText: 'Done' }).click();
+  await opts.waitFor({ state: 'detached' });
+  preset = JSON.parse(read('.basalt/settings.json')).review.presets.find((p) => p.name === 'Geo slow');
+  assert.equal(preset.algorithm, 'fsrs');
+
+  // Add a card from the review view into a new note; the pinned back stays for the next card.
+  await page.locator('.study-head button, .deck-overview button', { hasText: 'Decks' }).first().click().catch(() => {});
+  await page.locator('.review-links button', { hasText: 'Add card' }).click();
+  const add = page.locator('.dialog.add-card');
+  await add.waitFor();
+  await add.locator('input[list="add-card-notes"]').fill('Capitals/Added cards');
+  await add.locator('#add-card-front').fill('Capital of Chile');
+  await add.locator('#add-card-back').fill('Santiago');
+  await add.locator('.add-card-field', { hasText: 'Back' }).locator('.pin-btn').click();
+  await shot('46-flashcards-add-card');
+  await page.keyboard.press(`${mod}+Enter`);
+  await add.locator('.dialog-actions', { hasText: '1 added' }).waitFor();
+  assert.equal(await add.locator('#add-card-front').inputValue(), '');
+  assert.equal(await add.locator('#add-card-back').inputValue(), 'Santiago');
+  const added = await readWhen('Capitals/Added cards.md', /Capital of Chile/);
+  assert.match(added, /tags: \[cards\]/);
+  assert.match(added, /^Capital of Chile :: Santiago$/m);
+  await add.locator('#add-card-front').fill('Capital of Chile');
+  await add.locator('.add-card-dupe').waitFor();
+  await page.keyboard.press('Escape');
+  await add.waitFor({ state: 'detached' });
+
+  // Auto advance needs times in the deck options first.
+  await page.locator('.deck-row', { hasText: 'Capitals' }).first().click();
+  await page.locator('.deck-overview button', { hasText: /^Study/ }).click();
+  await page.waitForSelector('.study-card');
+  await page.keyboard.press('Shift+A');
+  await page.locator('.bs-toast', { hasText: 'Auto advance has no times set' }).waitFor();
+  await page.locator('.study-head button', { hasText: 'Decks' }).click();
+
+  await clearToasts();
+  await palette('Flashcard statistics');
+  await page.locator('.stats-panel', { hasText: 'Answer buttons' }).waitFor();
+  await page.locator('.stats-panel', { hasText: 'By hour' }).waitFor();
+  assert.match(await page.locator('.stats-panel', { hasText: 'True retention' }).innerText(), /Last 30 days/);
+  await page.locator('.stats-panel', { hasText: 'Answer buttons' }).scrollIntoViewIfNeeded();
+  await sleep(300);
+  await shot('47-flashcards-stats-buttons-hours');
 });
 
 await step('no renderer errors', async () => {

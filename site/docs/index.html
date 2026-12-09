@@ -303,9 +303,16 @@
             </table>
           </div>
           <p>Code blocks, comments and math are ignored. A card's deck is the note's <code>deck:</code> property if it has one (use <code>::</code> or <code>/</code> for subdecks), otherwise its folder.</p>
+          <p>A note shown as a mind map (<code>view: mindmap</code>) makes a card from each branch that has branches under it: the front is the path to it, such as <i>Biology › Cells › <b>Organelles</b></i>, and the back lists what's under it. Set <code>mindmap-cards: false</code> to turn this off for a map, and branches that are already cards (with <code>::</code> or a cloze) are left as they are.</p>
+          <p>To add a card without opening its note, run <b>Add a flashcard</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>, or <b>Add card</b> on the deck list). Pick the note (a new one is made if needed) and the kind of card, fill it in and press <kbd>Ctrl/Cmd</kbd>+<kbd>Enter</kbd>. <b>Pin</b> keeps a field for the next card, which helps when many cards share a back or a source. In a cloze, select words and press <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> to hide them. You're told when the deck already has a card with the same front.</p>
+          <figure>
+            <img src="../screenshots/flashcards-add-card.png" alt="The Add a flashcard dialog with a front, a pinned back and the note it goes in" width="1360" height="860" loading="lazy" />
+            <figcaption>Adding a card, with the back pinned for the next one.</figcaption>
+          </figure>
           <h3 id="studying">Studying</h3>
           <p>Run <b>Study flashcards</b> from the command palette. The deck list shows how many cards are new, learning and due today; pick a deck, then <b>Study</b>. Press <kbd>Space</kbd> to show the answer, then grade yourself with <kbd>1</kbd> Again, <kbd>2</kbd> Hard, <kbd>3</kbd> Good or <kbd>4</kbd> Easy. Each button shows when you'll see the card next. <kbd>U</kbd> undoes the last answer, <kbd>-</kbd> buries a card until tomorrow, <kbd>@</kbd> suspends it, <kbd>=</kbd> and <kbd>!</kbd> do the same for every card from its note, <kbd>R</kbd> replays its sounds, and <kbd>E</kbd> opens its note at the card.</p>
           <p>While studying, <kbd>Ctrl/Cmd</kbd>+<kbd>1</kbd>–<kbd>6</kbd> flags the card (Red, Orange, Green, Blue, Pink, Turquoise; the same keys clear it), <kbd>*</kbd> marks it (its note gets the <code>#marked</code> tag), and <kbd>I</kbd> opens <b>Card info</b> in the right sidebar: interval, stability, difficulty, the chance you'd recall it now, and every review.</p>
+          <p><b>Auto advance</b> (<kbd>Shift</kbd>+<kbd>A</kbd>, or the button above the card) shows the answer and then moves on by itself, after the times set in the deck options; the action at the end can be bury, Again, Hard or Good. It pauses while a dialog is open or another tab is in front.</p>
           <div class="pair">
             <figure><img src="../screenshots/flashcards-decks.png" alt="The flashcards deck list with new, learning and due counts" width="1360" height="860" loading="lazy" /><figcaption>The deck list…</figcaption></figure>
             <figure><img src="../screenshots/flashcards-study.png" alt="A card showing its answer with Again, Hard, Good and Easy buttons" width="1360" height="860" loading="lazy" /><figcaption>…and a card with its answer shown.</figcaption></figure>
@@ -324,6 +331,7 @@
             </table>
           </div>
           <p>Fields can go through filters: <code>{{hint:Example}}</code> hides it behind a link, <code>{{text:Word}}</code> drops formatting, <code>{{cloze:Text}}</code> makes cloze cards, <code>{{tts fr_FR:Word}}</code> reads it aloud, and <code>{{type:Meaning}}</code> asks you to type the answer. With a typed answer, press <kbd>Enter</kbd> to check it: the back shows what you typed against the answer, letter by letter. <code>{{Tags}}</code>, <code>{{Deck}}</code>, <code>{{Subdeck}}</code>, <code>{{Card}}</code>, <code>{{Type}}</code> and <code>{{CardFlag}}</code> fill in what they say.</p>
+          <p>For Japanese, write readings in brackets after the word, as in <code>日本[にほん]語[ご]</code>. <code>{{furigana:Word}}</code> shows the reading above the word, <code>{{kana:Word}}</code> only the reading, and <code>{{kanji:Word}}</code> only the word.</p>
           <figure>
             <img src="../screenshots/flashcards-type-in.png" alt="A card type card after typing an answer, with the wrong letters marked" width="1360" height="860" loading="lazy" />
             <figcaption>A typed answer, checked.</figcaption>
@@ -354,15 +362,27 @@
                 <tr><td>New cards ignore the review limit</td><td>Keeps new cards coming after the day's reviews have run out.</td></tr>
                 <tr><td>Limits start from the top</td><td>When you study a subdeck, the limits of the decks above it apply too.</td></tr>
                 <tr><td>Desired retention</td><td>How likely you want to be to remember a card when it comes back (70–99%).</td></tr>
+                <tr><td>Scheduler</td><td><b>FSRS</b> (the default) models how well you know each card and aims for the desired retention. <b>SM-2</b> grows each card's interval by its ease, as older apps do, with its own options: starting ease, graduating and easy intervals, easy bonus, interval modifier, hard interval, new interval and minimum interval. You can switch at any time; cards are rescheduled from their history.</td></tr>
+                <tr><td>Balance the load</td><td>Gives each review the least busy day within a few days of its interval, so the days even out.</td></tr>
+                <tr><td>Easy days</td><td>Set a weekday to <b>Reduced</b> or <b>Minimum</b> to give it fewer reviews; they move to nearby days.</td></tr>
                 <tr><td>Learning and relearning steps; maximum interval</td><td>Delays before a new or forgotten card graduates, like <code>1m 10m</code>, and the longest wait.</td></tr>
                 <tr><td>Gather and sort new cards; new cards; day-long learning steps; sort reviews</td><td>The order cards come in, and whether new and learning cards mix with reviews or come before or after them.</td></tr>
                 <tr><td>Hide new, review and learning siblings</td><td>After you answer a card, other cards from the same line (the reverse, other clozes) wait until tomorrow.</td></tr>
                 <tr><td>Leech after, When a card becomes a leech</td><td>A card you keep forgetting gets the <code>#leech</code> tag after this many lapses (then every half as many again), and is suspended if you choose.</td></tr>
                 <tr><td>Longest answer time, Show a timer</td><td>Long answers count as this long in statistics; the timer shows time on the card.</td></tr>
+                <tr><td>Auto advance: show the answer after, move on after, then</td><td>Seconds on each side for auto advance, and what happens at the end.</td></tr>
               </tbody>
             </table>
           </div>
           <p><b>Settings → Flashcards</b> also has which notes hold cards, when the next day starts, and how far ahead learning cards may be shown when nothing else is due.</p>
+          <h3 id="fsrs-optimize">Optimizing and simulating</h3>
+          <p>FSRS starts with parameters fitted to many people's reviews. Once a preset has at least 50 reviews a day or more apart, <b>Optimize</b> in its options fits the parameters to your own history and saves them if they predict your answers better; <b>Optimize all presets</b> does each in turn, and <b>Evaluate</b> shows how well the current ones fit (log loss and RMSE, lower is better). <b>Ignore reviews before</b> leaves out cards you first studied before a day, for example ones from a course you no longer follow. You can also paste parameters in, or clear them to go back to the defaults.</p>
+          <p>The <b>Simulator</b> under it plays out the coming days for the deck's cards with these options: how many cards you'd study each day, how long it would take, and how many you'd remember at the end. Change the days, new cards a day, review limit or desired retention and press <b>Simulate</b> again to compare.</p>
+          <figure>
+            <img src="../screenshots/flashcards-simulator.png" alt="The simulator in deck options, with cards a day and cards remembered over a year" width="1360" height="860" loading="lazy" />
+            <figcaption>A year of study, simulated.</figcaption>
+          </figure>
+          <p>Basalt's optimizer is its own: it fits the same 21 FSRS parameters by gradient descent on your review history, in the app, with nothing to download and nothing sent anywhere.</p>
           <h3 id="study-sessions">Study sessions and custom study</h3>
           <p>A <b>study session</b> is a saved search you can study, like everything you forgot this week or one chapter's verbs across decks. Cards stay in their decks. Choose <b>New session</b> under the deck list, give it a search, a limit and an order, and optionally a second search to fill up after the first. Turn off <b>Answers change when cards come back</b> for a preview: answers don't change the schedule, and Again, Hard and Good show the card again after the delays you set.</p>
           <p><b>Custom study</b> on a deck gives you more new cards or reviews for today only, or makes a session of forgotten cards, cards due in the next few days, recently added cards, or cards with certain tags.</p>
@@ -402,6 +422,11 @@
           </figure>
           <h3 id="flashcard-stats">Statistics</h3>
           <p>Run <b>Flashcard statistics</b> (or <b>Statistics</b> on the deck list) for one deck, all of them or the cards a search finds, over a month, quarter, year or all time: today's study, your streak, a calendar of reviews per day, reviews by kind, what's due in the coming days, cards by state, and charts of intervals, recall chance, difficulty and stability, with retention for young and mature cards. Hover a column for its numbers, or turn on <b>Show as tables</b>.</p>
+          <p>Further down are the answer buttons you pressed for learning, young and mature cards, your answers by hour of the day, and <b>true retention</b>: how many reviews you passed today, yesterday, and over the last week, month, year and all time. <b>Save PDF</b> saves the page as a PDF.</p>
+          <figure>
+            <img src="../screenshots/flashcards-stats-buttons.png" alt="Charts of answer buttons and answers by hour, and the true retention table" width="1360" height="860" loading="lazy" />
+            <figcaption>Answer buttons, answers by hour and true retention.</figcaption>
+          </figure>
           <figure>
             <img src="../screenshots/flashcards-stats.png" alt="Flashcard statistics with today's numbers, a review calendar and charts" width="1360" height="860" loading="lazy" />
             <figcaption>Flashcard statistics.</figcaption>
@@ -420,10 +445,11 @@
             <figcaption>Importing a deck.</figcaption>
           </figure>
           <p><b>Export flashcards</b> writes every card, one deck or the cards a search finds as an Anki deck (<code>.apkg</code>, which Anki, AnkiDroid and AnkiMobile import, with or without review history and with pictures and sounds), or as tab-separated text with Anki's header lines. Image occlusion cards stay in Basalt.</p>
+          <p>Import also reads <b>Mnemosyne</b> collections: a <code>.cards</code> file exported from Mnemosyne 2, or the XML export of Mnemosyne 1. Front-to-back, both-ways, cloze and vocabulary cards come across, with pictures and sounds in <code>Attachments/Mnemosyne</code>, and cards you've studied keep their next due date.</p>
           <h3 id="cards-cli">From an AI app, a plugin or the terminal</h3>
           <p>Connected AI apps get <code>cards_due</code>, <code>review_stats</code> and <code>card_history</code> to see how your study is going, and <code>create_cards</code> to add cards to a note (see <a href="#mcp-tools">What the AI app can do</a>). They can't answer cards for you.</p>
-          <p>Plugins can read cards with <code>basalt.cards.list</code>, <code>due</code> and <code>stats</code>, add them with <code>cards.add</code>, and hear each answer with <code>on('card-answered')</code> (see <a href="#plugins">Plugins</a>).</p>
-          <p>The <code>basalt</code> command line has <code>basalt cards list [search]</code>, <code>basalt cards due</code>, <code>basalt cards stats</code> and <code>basalt cards add &lt;note&gt; "Question :: Answer"</code>, each with <code>--deck</code> and <code>--json</code>. <code>basalt cards import deck.apkg</code> imports (<code>--folder</code>, <code>--notes</code>, <code>--no-scheduling</code>, <code>--keep-duplicates</code>), and <code>basalt cards export deck.apkg</code> or <code>cards.txt</code> exports (<code>--deck</code>, <code>--query</code>, <code>--no-scheduling</code>). <code>basalt review</code> studies in the terminal: Enter shows the answer, then <kbd>1</kbd>–<kbd>4</kbd> (Enter alone is Good), <kbd>u</kbd> undoes and <kbd>q</kbd> quits. It keeps its own review log, under an id it saves in <code>~/.config/basalt/device-id</code> (or <code>$XDG_CONFIG_HOME</code>).</p>
+          <p>Plugins can read cards with <code>basalt.cards.list</code>, <code>due</code> and <code>stats</code>, add them with <code>cards.add</code>, and hear each answer with <code>on('card-answered')</code> (see <a href="#plugins">Plugins</a>). A plugin with write access can also decide when cards come back: <code>basalt.cards.onSchedule(fn)</code> is asked after each answer, with the card, the answer and when Basalt would show it next, and can return a different time.</p>
+          <p>The <code>basalt</code> command line has <code>basalt cards list [search]</code>, <code>basalt cards due</code>, <code>basalt cards stats</code> and <code>basalt cards add &lt;note&gt; "Question :: Answer"</code>, each with <code>--deck</code> and <code>--json</code>. <code>basalt cards import deck.apkg</code> imports (<code>--folder</code>, <code>--notes</code>, <code>--no-scheduling</code>, <code>--keep-duplicates</code>), and <code>basalt cards export deck.apkg</code> or <code>cards.txt</code> exports (<code>--deck</code>, <code>--query</code>, <code>--no-scheduling</code>). <code>basalt cards optimize</code> fits each preset's FSRS parameters (<code>-p</code> for one), and <code>basalt cards simulate</code> plays out the coming days (<code>--deck</code>, <code>--days</code>, <code>--new</code>, <code>--retention</code>). <code>basalt review</code> studies in the terminal: Enter shows the answer, then <kbd>1</kbd>–<kbd>4</kbd> (Enter alone is Good), <kbd>u</kbd> undoes and <kbd>q</kbd> quits. It keeps its own review log, under an id it saves in <code>~/.config/basalt/device-id</code> (or <code>$XDG_CONFIG_HOME</code>).</p>
         </section>
 
         <!-- ───────────────────────────── AI agent ───────────────────────────── -->

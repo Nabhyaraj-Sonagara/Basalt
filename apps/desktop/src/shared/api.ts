@@ -1,5 +1,5 @@
 // The contract between the Electron main process and the renderer.
-import type { DuplicateGroup, EmptyCard, FindReplaceRequest, FindReplaceResult, MediaReport } from '@basalt/core';
+import type { DuplicateGroup, EmptyCard, FindReplaceRequest, FindReplaceResult, FsrsMetrics, MediaReport, OptimizeResult, SimResult } from '@basalt/core';
 export type { DuplicateGroup, EmptyCard, FindReplaceRequest, FindReplaceResult, MediaReport };
 import type { Backlink, FileEntry, Graph, HiveSettings, SearchResult, TreeNode, UnlinkedMention, QueryRow, NoteQuery, PropertyInfo, DeckNode, ReviewRating, StudyStep, CardInfo, CardRow, CustomStudy, FlagNumber, ReviewStats, StatsRange, StudySession } from '@basalt/core/browser';
 import type { ProviderConfig, ChatMessage, SemanticHit, ProviderKind, ChatImage, IllustrationKind, FlashcardStyle } from '@basalt/ai/types-only';
@@ -248,6 +248,8 @@ export interface BasaltApi {
     info(): Promise<AppInfo>;
     /** Save dialog; writes `text` to the chosen file. Returns the path, or null if cancelled. */
     saveTextFile(defaultName: string, text: string): Promise<string | null>;
+    /** Prints this window to a PDF (print styles decide what shows) and saves it. Null if cancelled. */
+    savePdf(defaultName: string): Promise<string | null>;
     /** Open dialog for a text file (for example a theme). Returns its contents, or null if cancelled. */
     openTextFile(extensions: string[]): Promise<string | null>;
     popout(path: string): Promise<void>;
@@ -330,8 +332,8 @@ export interface BasaltApi {
     decks(): Promise<DeckNode[]>;
     /** The next card to study in a deck (`''` for every deck). `skip` leaves cards out for now. */
     next(deck: string, skip?: string[]): Promise<StudyStep>;
-    /** Records an answer and resolves with the card's (now stable) id. */
-    answer(id: string, rating: ReviewRating, ms?: number): Promise<string>;
+    /** Records an answer and resolves with the card's (now stable) id. `due` overrides the scheduled time. */
+    answer(id: string, rating: ReviewRating, ms?: number, due?: number): Promise<string>;
     /** Undoes the last answer or action; resolves with the card it applied to. */
     undo(): Promise<string | null>;
     /** Every card made from the same note as this one. */
@@ -363,7 +365,15 @@ export interface BasaltApi {
     /** Gathers a session's cards again; resolves with how many it has. */
     rebuildSession(id: string): Promise<number>;
     sessionNext(id: string, skip?: string[]): Promise<StudyStep>;
-    sessionAnswer(id: string, card: string, rating: ReviewRating, ms?: number): Promise<string>;
+    sessionAnswer(id: string, card: string, rating: ReviewRating, ms?: number, due?: number): Promise<string>;
+    /** The deck a note's cards go to, and how many it has. */
+    noteDeck(path: string): Promise<{ deck: string; cards: number }>;
+    /** Fits FSRS parameters for a preset (`'all'` for every preset) and saves those that predict better. */
+    optimize(preset: string): Promise<OptimizeReport[]>;
+    /** How well a preset's parameters predict its decks' reviews. */
+    evaluate(preset: string): Promise<FsrsMetrics>;
+    /** Simulates the coming days of study for a deck. */
+    simulate(deck: string, overrides?: SimulateOverrides): Promise<SimResult>;
     /** Raises today's limits, or saves a session; resolves with the session, if one was made. */
     customStudy(choice: CustomStudy): Promise<StudySession | null>;
     /** Appends card lines under “## Flashcards” and tags the note #cards if needed; resolves with its card count. */
@@ -419,4 +429,18 @@ declare global {
   interface Window {
     basalt: BasaltApi;
   }
+}
+
+export interface OptimizeReport {
+  preset: string;
+  name: string;
+  result?: OptimizeResult;
+  error?: string;
+}
+
+export interface SimulateOverrides {
+  days?: number;
+  newPerDay?: number;
+  reviewsPerDay?: number;
+  retention?: number;
 }

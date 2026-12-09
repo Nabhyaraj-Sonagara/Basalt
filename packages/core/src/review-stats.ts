@@ -57,6 +57,10 @@ export interface ReviewStats {
   retention: { young: { pass: number; total: number }; mature: { pass: number; total: number } };
   /** Answers per button in the range, split by the card's state before the answer. */
   buttons: { learn: number[]; young: number[]; mature: number[] };
+  /** Answers in the range by hour of the day (0–23), and how many weren't Again. */
+  hours: { total: number; pass: number }[];
+  /** Pass rate of review answers over fixed periods, whatever the range. */
+  trueRetention: { label: string; young: { pass: number; total: number }; mature: { pass: number; total: number } }[];
 }
 
 const DAY_EDGES = [0, 1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 30, 60, 90, 180, 365, 730, Infinity];
@@ -136,6 +140,31 @@ export function reviewStats(input: StatsInput): ReviewStats {
       buttons[kind][r.r - 1]++;
     } else if (kind === 'learn') buttons.learn[r.r - 1]++;
   }
+  const hours = Array.from({ length: 24 }, () => ({ total: 0, pass: 0 }));
+  for (const r of reviews) {
+    if (r.t < start) continue;
+    const h = hours[new Date(r.t).getHours()];
+    h.total++;
+    if (r.r > 1) h.pass++;
+  }
+  const periods: { label: string; from: number; to: number }[] = [
+    { label: 'Today', from: today, to: Infinity },
+    { label: 'Yesterday', from: addDays(today, -1), to: today },
+    { label: 'Last 7 days', from: addDays(today, -6), to: Infinity },
+    { label: 'Last 30 days', from: addDays(today, -29), to: Infinity },
+    { label: 'Last year', from: addDays(today, -364), to: Infinity },
+    { label: 'All time', from: -Infinity, to: Infinity },
+  ];
+  const trueRetention = periods.map(({ label, from, to }) => {
+    const row = { label, young: { pass: 0, total: 0 }, mature: { pass: 0, total: 0 } };
+    for (const r of reviews) {
+      if (r.t < from || r.t >= to || r.before !== 'review') continue;
+      const k = r.prevIvl >= MATURE_DAYS ? row.mature : row.young;
+      k.total++;
+      if (r.r > 1) k.pass++;
+    }
+    return row;
+  });
   const studied = new Set(reviews.map((r) => dayStart(r.t, hour)));
   let streak = 0;
   for (let d = studied.has(today) ? today : addDays(today, -1); studied.has(d); d = addDays(d, -1)) streak++;
@@ -188,5 +217,7 @@ export function reviewStats(input: StatsInput): ReviewStats {
     retrievability: histogram(retr, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, Infinity]),
     retention,
     buttons,
+    hours,
+    trueRetention,
   };
 }

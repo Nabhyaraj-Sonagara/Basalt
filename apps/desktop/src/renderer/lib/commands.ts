@@ -91,6 +91,13 @@ export const COMMANDS: Command[] = [
     icon: 'highlight',
     run: () => setState({ occlusion: { path: hasNote() && !isMapNote() ? activeTab()!.path! : undefined } }),
   },
+  {
+    id: 'cards-add',
+    name: 'Add a flashcard',
+    icon: 'new-note',
+    hotkey: 'Mod+Shift+A',
+    run: () => setState({ addCard: { path: hasNote() && !isMapNote() ? activeTab()!.path! : undefined } }),
+  },
   { id: 'cards-import', name: 'Import flashcards from Anki or a CSV file', icon: 'new-note', run: () => setState({ cardsTransfer: { mode: 'import' } }) },
   { id: 'cards-export', name: 'Export flashcards to Anki or a CSV file', icon: 'external', run: () => setState({ cardsTransfer: { mode: 'export' } }) },
   { id: 'toggle-reading', name: 'Toggle reading view', icon: 'note', hotkey: 'Mod+E', when: hasNote, run: () => toggleReading() },

@@ -5,6 +5,7 @@ import { api, errorToast } from '../lib/actions';
 import { setState, toast, useStore } from '../lib/store';
 import { LabeledToggle } from './LabeledToggle';
 import { PresetFields } from './PresetFields';
+import { FsrsPanel } from './FsrsPanel';
 
 type Review = HiveSettings['review'];
 
@@ -115,6 +116,7 @@ export function DeckOptionsDialog({ deck, onClose }: { deck: string; onClose: ()
       </p>
       <div className="dialog-scroll">
         <PresetFields key={current.id} p={current} set={edit} />
+        <FsrsPanel key={`fsrs-${current.id}`} deck={deck} preset={current} set={edit} />
       </div>
       <div className="dialog-actions">
         <Button variant="primary" onClick={onClose}>

@@ -327,8 +327,55 @@ cards
   });
 
 cards
+  .command('optimize')
+  .description('Fit FSRS parameters to your reviews and save them when they predict better')
+  .option('-p, --preset <name>', 'one preset by name or id (default: every preset)')
+  .action(async (o: { preset?: string }) => {
+    const store = await openReview(await getHive());
+    let id = 'all';
+    if (o.preset) {
+      const want = o.preset.toLowerCase();
+      const p = want === 'default' ? { id: 'default' } : store.settings.presets.find((x) => x.id === o.preset || x.name.toLowerCase() === want);
+      if (!p) throw new Error(`No preset called ${o.preset}.`);
+      id = p.id;
+    }
+    const res = await store.optimize(id);
+    const m = (x: { logLoss: number; rmse: number; reviews: number }) => `log loss ${x.logLoss.toFixed(4)}, RMSE ${(x.rmse * 100).toFixed(1)}% (${x.reviews} reviews)`;
+    out(res, () =>
+      res
+        .map((r) => (r.error ? `${r.name}: ${r.error}` : r.result!.changed ? `${r.name}: saved new parameters. ${m(r.result!.before)} → ${m(r.result!.after)}` : `${r.name}: current parameters already fit best (${m(r.result!.before)}).`))
+        .join('\n'),
+    );
+  });
+
+cards
+  .command('simulate')
+  .description('Simulate the coming days of study: reviews a day and how much you would remember')
+  .option('-d, --deck <deck>')
+  .option('--days <n>', 'days to simulate', '365')
+  .option('--new <n>', 'new cards a day (default: the preset’s)')
+  .option('--retention <pct>', 'desired retention in percent (default: the preset’s)')
+  .action(async (o: { deck?: string; days: string; new?: string; retention?: string }) => {
+    const store = await openReview(await getHive());
+    const r = store.simulate(deckPath(o.deck), {
+      days: Number(o.days) || 365,
+      ...(o.new != null ? { newPerDay: Number(o.new) } : {}),
+      ...(o.retention != null ? { retention: Number(o.retention) / 100 } : {}),
+    });
+    out(r, () => {
+      const per = (n: number) => Math.round(n / Math.max(1, r.days.length));
+      const reviews = r.days.reduce((a, d) => a + d.reviews, 0);
+      return [
+        `${r.days.length} days: ${r.totalReviews} cards studied (${reviews} reviews), about ${per(r.totalMinutes)} min a day.`,
+        `Remembered at the end: ${r.memorized} cards.`,
+        `Busiest day: ${Math.max(...r.days.map((d) => d.reviews + d.news))} cards.`,
+      ].join('\n');
+    });
+  });
+
+cards
   .command('import <file>')
-  .description('Import an Anki deck (.apkg), Anki collection (.colpkg) or CSV/text file (Anki’s # header lines are understood)')
+  .description('Import an Anki deck (.apkg), Anki collection (.colpkg), Mnemosyne file (.cards or .xml) or CSV/text file (Anki’s # header lines are understood)')
   .option('-f, --folder <folder>', 'folder for the imported notes', 'Anki')
   .option('--notes', 'write every Anki note as a note of its own, not simple cards as lines')
   .option('--no-scheduling', 'leave out review history, suspensions and flags')
@@ -347,7 +394,7 @@ cards
       [
         `Imported ${s.cards} card${s.cards === 1 ? '' : 's'} from ${s.notes} note${s.notes === 1 ? '' : 's'} (${s.lines} as card lines, ${s.noteFiles} as notes) into ${o.folder}/.`,
         s.reviews ? `${s.reviews} past reviews kept.` : '',
-        s.media ? `${s.media} pictures and sounds in Attachments/Anki/.` : '',
+        s.media ? `${s.media} pictures and sounds in Attachments/.` : '',
         s.cardTypes.length ? `New card types: ${s.cardTypes.join(', ')}.` : '',
         s.skipped ? `${s.skipped} note${s.skipped === 1 ? ' was' : 's were'} already in the hive and left out.` : '',
         ...s.warnings,

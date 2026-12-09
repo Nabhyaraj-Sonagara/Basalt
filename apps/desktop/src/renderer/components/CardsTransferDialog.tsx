@@ -36,7 +36,12 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
   const pick = async () => {
     try {
       const got = await api().review.pickImport();
-      if (got) setFile(got);
+      if (got) {
+        setFile(got);
+        // Mnemosyne files go to their own folder unless one was typed.
+        const mnemosyne = /\.(cards|xml)$/i.test(got.name);
+        setOpts((o) => (o.folder === 'Anki' && mnemosyne ? { ...o, folder: 'Mnemosyne' } : o.folder === 'Mnemosyne' && !mnemosyne ? { ...o, folder: 'Anki' } : o));
+      }
     } catch (e) {
       errorToast("Couldn't open the file", e);
     }
@@ -65,7 +70,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
         <ul className="import-summary" aria-label="What was imported">
           <li>{done.notes ? `${plural(done.notes, 'note')}: ${parts.join(', ')}.` : 'No new notes.'}</li>
           {done.reviews ? <li>{plural(done.reviews, 'past review')}, so cards keep their schedule.</li> : null}
-          {done.media ? <li>{plural(done.media, 'picture or sound', 'pictures and sounds')} in Attachments/Anki.</li> : null}
+          {done.media ? <li>{plural(done.media, 'picture or sound', 'pictures and sounds')} in Attachments.</li> : null}
           {done.cardTypes.length ? <li>Card types: {done.cardTypes.join(', ')} (in “Card types”).</li> : null}
           {done.skipped ? <li>{plural(done.skipped, 'note')} left out: already in this hive.</li> : null}
         </ul>
@@ -98,8 +103,8 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
     <Overlay label="Import flashcards" onClose={onClose}>
       <h2>Import flashcards</h2>
       <p>
-        Bring in an Anki deck (<code>.apkg</code>), a whole Anki collection (<code>.colpkg</code>), or a CSV or text file with one card per row. Cards become notes you can edit; nothing is
-        changed in the file you choose.
+        Bring in an Anki deck (<code>.apkg</code>), a whole Anki collection (<code>.colpkg</code>), a Mnemosyne file (<code>.cards</code> or <code>.xml</code>), or a CSV or text file with
+        one card per row. Cards become notes you can edit; nothing is changed in the file you choose.
       </p>
       <div className="dialog-row import-file">
         <Button onClick={() => void pick()}>{file ? 'Choose another file…' : 'Choose a file…'}</Button>

@@ -83,4 +83,12 @@ describe('basalt cards and review', () => {
       rmSync(files, { recursive: true, force: true });
     }
   });
+
+  it('simulates the coming days and explains when there is too little to optimize', () => {
+    const sim = JSON.parse(run(['--json', 'cards', 'simulate', '--days', '30', '--new', '5']));
+    expect(sim.days).toHaveLength(30);
+    expect(sim.days[0].news).toBeGreaterThan(0);
+    expect(run(['cards', 'simulate', '--days', '30'])).toMatch(/30 days: \d+ cards studied/);
+    expect(run(['cards', 'optimize'])).toMatch(/Default: Optimizing needs at least 50 reviews/);
+  });
 });

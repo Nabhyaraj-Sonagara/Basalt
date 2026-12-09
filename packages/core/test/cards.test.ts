@@ -81,3 +81,34 @@ describe('parseCards', () => {
     expect(writeBlockId('Q :: A\r\n', 0, 'c-1')).toBe('Q :: A ^c-1\r\n');
   });
 });
+
+describe('mind map cards', () => {
+  const note = ['---', 'view: mindmap', 'tags: [cards]', '---', '# Cells', '', '- Organelles', '  - Nucleus', '  - Mitochondria ^c-mito', '    - makes ATP', '- Size :: tiny'].join('\n');
+
+  it('asks for the children of each branch, with the path as context', async () => {
+    const { parseCards } = await import('../src/cards');
+    const cards = parseCards(note, 'Bio/Cells.md');
+    const branch = cards.find((c) => c.front.includes('**Organelles**'))!;
+    expect(branch.front).toBe('Cells › **Organelles**');
+    expect(branch.back).toBe('- Nucleus\n- Mitochondria');
+    const mito = cards.find((c) => c.front.includes('Mitochondria'))!;
+    expect(mito.front).toBe('Cells › Organelles › **Mitochondria**');
+    expect(mito.id).toBe('c-mito');
+    // A line that is already a card stays one card.
+    expect(cards.filter((c) => c.front === 'Size')).toHaveLength(1);
+    expect(cards).toHaveLength(3);
+  });
+
+  it('keeps card ids out of the mind map text and writes them back', async () => {
+    const { parseMindmap, serializeMindmap } = await import('../src/mindmap');
+    const root = parseMindmap(note, 'Cells');
+    const mito = root.children[0].children[1];
+    expect(mito.text).toBe('Mitochondria');
+    expect(serializeMindmap(root, note)).toContain('  - Mitochondria ^c-mito\n');
+  });
+
+  it('can be turned off', async () => {
+    const { parseCards } = await import('../src/cards');
+    expect(parseCards(note.replace('view: mindmap', 'view: mindmap\nmindmap-cards: false'), 'Bio/Cells.md')).toHaveLength(1);
+  });
+});

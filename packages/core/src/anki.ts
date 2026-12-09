@@ -15,6 +15,7 @@ import { hashText, normalizeDeck, parseCards, type CardRecord } from './cards';
 import type { Hive } from './hive';
 import { renderMarkdown } from './markdown';
 import { extOf } from './resolve';
+import { readMnemosyne } from './mnemosyne';
 import { REVIEW_LOG_DIR, type ReviewStore } from './review-store';
 import type { ReviewEvent, ReviewRating } from './review';
 
@@ -53,6 +54,9 @@ export interface AnkiCard {
   reps: number;
   lapses: number;
   flags: number;
+  /** Other apps' imports carry a due time and last review instead of a review log (epoch ms). */
+  dueAt?: number;
+  lastAt?: number;
 }
 
 export interface AnkiRevlog {
@@ -534,6 +538,11 @@ export function planAnkiImport(col: AnkiCollection, opts: ImportOptions = {}): I
           events.push({ v: 1, id: `${device}:${r.id}:${seq++}`, t: r.id, card: id, k: 'review', r: rating, ...(r.time > 0 ? { ms: Math.min(r.time, 600000) } : {}) });
           summary.reviews++;
         }
+        if (c.dueAt && c.type === 2) {
+          // No history, only where the card stands: a review card due then, with that interval.
+          const t = Math.min(c.lastAt || now, c.dueAt - 1);
+          events.push({ v: 1, id: `${device}:${t}:${seq++}`, t, card: id, k: 'due', at: c.dueAt, ivl: c.ivl });
+        }
         if (c.queue === 0 || c.type === 0) events.push({ v: 1, id: `${device}:${now}:${seq++}`, t: now, card: id, k: 'reposition', pos: c.due });
         if (c.queue === -1) events.push({ v: 1, id: `${device}:${now}:${seq++}`, t: now, card: id, k: 'suspend' });
         const flag = c.flags & 7;
@@ -576,14 +585,20 @@ export async function applyImport(hive: Hive, plan: ImportPlan): Promise<ImportS
   return plan.summary;
 }
 
-/** Imports a .apkg, .colpkg, .csv, .tsv or .txt file into the hive and replays the history. */
+/** Imports a .apkg, .colpkg, .csv, .tsv or .txt file (or a Mnemosyne .cards or .xml file) into the hive and replays the history. */
 export async function importAnkiFile(store: ReviewStore, file: string, opts: ImportOptions = {}): Promise<ImportSummary> {
   const data = readFileSync(file);
   const ext = extOf(file);
   const types = new Map(store.cardTypes().map((t) => [t.name.toLowerCase(), t]));
-  const col = ext === 'apkg' || ext === 'colpkg' ? await readAnkiPackage(data) : readAnkiCsv(data.toString('utf8'), { deck: opts.deck, types: (n) => types.get(n.toLowerCase()) });
+  const col =
+    ext === 'apkg' || ext === 'colpkg'
+      ? await readAnkiPackage(data)
+      : ext === 'cards' || ext === 'xml'
+        ? readMnemosyne(new Uint8Array(data))
+        : readAnkiCsv(data.toString('utf8'), { deck: opts.deck, types: (n) => types.get(n.toLowerCase()) });
   const cards = store.cards();
   const plan = planAnkiImport(col, {
+    ...(ext === 'cards' || ext === 'xml' ? { mediaFolder: 'Attachments/Mnemosyne' } : {}),
     ...opts,
     existingKeys: new Set(cards.map((c) => c.key)),
     existingFronts: new Set(cards.map((c) => `${c.deck}\u0000${stripHtml(c.template ? (Object.values(c.template.fields)[0] ?? '') : c.front).trim()}`)),
