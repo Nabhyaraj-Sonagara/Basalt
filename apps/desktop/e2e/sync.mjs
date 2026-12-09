@@ -2,7 +2,7 @@
 // profile, sync through a running Basalt Sync server.
 // Usage: SYNC_URL=http://127.0.0.1:18080 [SYNC_BLOB_DIR=<server DATA_DIR>] xvfb-run -a node apps/desktop/e2e/sync.mjs [screenshot-dir]
 import { createRequire } from 'node:module';
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
@@ -106,6 +106,42 @@ await step('an edit on one device appears on the other', async () => {
   await waitFor(() => readFileSync(join(hiveB, 'Linking notes.md'), 'utf8').includes('Edited on device A.'), 'the edit to reach B');
 });
 
+// Review history is one append-only log per device, so studying on both devices never conflicts.
+const logDevices = (hive) => (existsSync(join(hive, '.basalt/review/log')) ? readdirSync(join(hive, '.basalt/review/log')).sort() : []);
+async function reviewOne(page) {
+  await page.keyboard.press(`${mod}+P`);
+  await page.keyboard.type('Study flashcards');
+  await page.waitForSelector('.palette-wrap li[role="option"]');
+  await page.keyboard.press('Enter');
+  await page.locator('.review-actions button', { hasText: 'Study all decks' }).click();
+  await page.waitForSelector('.study-card');
+  await page.keyboard.press('Space');
+  await page.waitForSelector('.answer-buttons');
+  await page.keyboard.press('3');
+  await page.locator('.study-head button', { hasText: 'Decks' }).click();
+}
+
+await step('flashcard reviews on both devices merge without conflicts', async () => {
+  writeFileSync(join(hiveA, 'Cards.md'), '#cards\n\nThe capital of France :: Paris\nThe capital of Peru :: Lima\n');
+  await waitFor(() => existsSync(join(hiveB, 'Cards.md')), 'the cards note to reach B');
+  await reviewOne(A.page);
+  await waitFor(() => logDevices(hiveA).length === 1 && /\^c-/.test(readFileSync(join(hiveB, 'Cards.md'), 'utf8')), "A's review and block id to reach B");
+  await waitFor(() => logDevices(hiveB).length === 1, "A's review log to reach B");
+  await reviewOne(B.page);
+  await waitFor(() => logDevices(hiveA).length === 2 && logDevices(hiveB).length === 2, 'both review logs on both devices', 30000);
+  assert.deepEqual(logDevices(hiveA), logDevices(hiveB));
+  const counts = async (page) => (await page.locator('.review-head .review-counts').textContent()).trim();
+  await waitFor(async () => (await counts(A.page)) === (await counts(B.page)), 'the same counts on both devices');
+  const conflicts = (hive) => {
+    const found = [];
+    const walk = (d) => readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(join(d, e.name)) : /\(conflict /.test(e.name) && found.push(e.name)));
+    walk(hive);
+    return found;
+  };
+  assert.deepEqual([...conflicts(hiveA), ...conflicts(hiveB)], []);
+  await B.page.screenshot({ path: join(out, '30-flashcards-synced.png') });
+});
+
 // With SYNC_BLOB_DIR (the server's DATA_DIR), check the stored files hold no plain text.
 if (process.env.SYNC_BLOB_DIR) {
   await step('the server stores only ciphertext', async () => {
@@ -116,7 +152,7 @@ if (process.env.SYNC_BLOB_DIR) {
     assert.ok(files.length > 5, `expected stored files, found ${files.length}`);
     for (const f of files) {
       const data = readFileSync(f);
-      for (const needle of ['Written on device B', 'Edited on device A', 'Welcome to your hive', 'From the laptop']) assert.ok(!data.includes(needle), `${f} contains "${needle}"`);
+      for (const needle of ['Written on device B', 'Edited on device A', 'Welcome to your hive', 'From the laptop', 'The capital of Peru', '"k":"review"']) assert.ok(!data.includes(needle), `${f} contains "${needle}"`);
     }
   });
 }

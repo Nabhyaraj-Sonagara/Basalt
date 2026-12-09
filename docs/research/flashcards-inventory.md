@@ -99,20 +99,20 @@ Cards are found in notes tagged `#cards`, in any note with `cards: true`, or eve
 
 ## Feature inventory
 
-Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** = not planned (with the reason).
+Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** = not planned (with the reason). **done** = shipped.
 
 ### Studying
 | Anki capability | Basalt | Status |
 |---|---|---|
-| Deck list with New, Learn and Due counts per deck and subdeck | **Review** tab (new `ViewKind 'review'`), with the deck tree from folders or `deck:` | R1 |
-| Deck overview, then study, then congratulations | Same flow | R1 |
-| Question, then Show answer, then Again, Hard, Good or Easy, with the next interval on each button | Same. Keys 1–4; Space means Good | R1 |
-| Learning and relearning steps, graduating and easy interval | Per preset | R1 |
-| FSRS: desired retention, parameters, fuzz | ts-fsrs | R1 |
-| Day rollover hour; learn-ahead limit (20 min) | Settings | R1 |
-| Undo the last answer | Writes a compensating log entry | R1 |
-| Edit during review | Opens the source note at the card's line in a split | R1 |
-| Bury card, bury note; suspend card, suspend note | Logged actions | R1 |
+| Deck list with New, Learn and Due counts per deck and subdeck | **Flashcards** tab (`ViewKind 'review'`), with the deck tree from folders or `deck:` | R1 · done |
+| Deck overview, then study, then congratulations | Same flow | R1 · done |
+| Question, then Show answer, then Again, Hard, Good or Easy, with the next interval on each button | Same. Keys 1–4; Space means Good | R1 · done |
+| Learning and relearning steps, graduating and easy interval | One hive-wide setting now; per preset in R2. FSRS sets the graduating and easy intervals | R1 · done |
+| FSRS: desired retention, parameters, fuzz | ts-fsrs, default parameters (optimizing them is R4) | R1 · done |
+| Day rollover hour; learn-ahead limit (20 min) | Settings | R1 · done |
+| Undo the last answer | Writes a compensating log entry | R1 · done |
+| Edit during review | Opens the source note at the card's line in a new tab | R1 · done |
+| Bury card, bury note; suspend card, suspend note | Logged actions | R1 · done for cards; whole notes in R2 |
 | Daily limits: new per day, max reviews per day, limit scopes, "limits start from top", "new cards ignore review limit" | Per preset or deck | R2 |
 | Display order: gather order, sort order, new/review mix, interday learning order, review sort order | Per preset | R2 |
 | Bury siblings: new, review, interday learning | Per preset | R2 |
@@ -142,7 +142,7 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
 ### Notes, templates and the editor
 | Anki capability | Basalt | Status |
 |---|---|---|
-| Basic, reversed, optional reversed, cloze | Markdown syntax above | R1 |
+| Basic, reversed, optional reversed, cloze | Markdown syntax above | R1 · done; optional reversed in R3 with card types |
 | Duplicate check on the first field | Warning in the editor gutter | R2 |
 | Note types with fields, templates and CSS | **Card types**: `Card types/<Name>.md` with `## Front`, `## Back` and `## Styling` sections. Fields come from the note's properties or `## Field` headings | R3 |
 | Template syntax: `{{Field}}`, `{{FrontSide}}`, `{{#F}}`/`{{^F}}`, `text:`, `hint:`, `type:`, `cloze:`, special fields (`Tags`, `Deck`, `Subdeck`, `Card`, `Type`, `CardFlag`) | A small Mustache-style renderer written from the manual's description | R3 |
@@ -181,7 +181,7 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
 | MathJax `\( \)` / `\[ \]`, LaTeX `[$]…[/$]` | Converted to KaTeX `$…$` on import | R3 |
 | Check media (unused, missing) | Reuses the hive's link index | R3 |
 | Mnemosyne import | | R4 |
-| Sync | **Basalt's own end-to-end encrypted sync.** The per-device logs make it conflict-free | R1 (free) |
+| Sync | **Basalt's own end-to-end encrypted sync.** The per-device logs make it conflict-free | R1 · done |
 | AnkiWeb sync | – AnkiWeb is a private service. Use `.apkg` export instead | – |
 | Self-hosted sync server | Basalt's sync server already exists (`apps/sync-server`) | — |
 | Profiles | Hives are the equivalent | — |
@@ -194,7 +194,7 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
 | **Generate cards from a note or selection with AI**, previewed before insertion. Reuses the illustrate dialog flow and the providers in `packages/ai` | R2 |
 | **MCP tools**: `cards_due`, `review_stats`, `create_cards`, `card_history`, so agents can author cards and coach. Reviews stay with the human | R2 |
 | **CLI**: `basalt cards due`, `basalt cards stats`, `basalt review` (study in the terminal), `basalt cards import deck.apkg` | R2/R3 |
-| "Why did I get this wrong?" Opens the card's source note and its backlinks | R1 |
+| "Why did I get this wrong?" Opens the card's source note and its backlinks | R1 · done for the note; backlinks in R2 |
 | Cards from mind maps (each branch is a card) and from tasks | R4 |
 
 ## Plan
@@ -209,7 +209,7 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
   - a queue builder: learning first, then reviews, then new, with simple per-deck limits.
 - Desktop:
   - a Review tab with the deck list, study screen, keys, undo, bury and suspend, and edit-in-context;
-  - a `Start review` command.
+  - a `Study flashcards` command.
 - Tests:
   - unit tests for the parser, replay determinism and queue order;
   - **two-device sync e2e**: review on A and B, sync, and expect both histories with no conflict copies.

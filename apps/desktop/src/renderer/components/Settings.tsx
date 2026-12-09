@@ -15,6 +15,7 @@ const SECTIONS = [
   { id: 'editor', label: 'Editor' },
   { id: 'files', label: 'Files and links' },
   { id: 'daily', label: 'Daily notes and templates' },
+  { id: 'flashcards', label: 'Flashcards' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'hotkeys', label: 'Hotkeys' },
   { id: 'agent', label: 'AI agent' },
@@ -33,6 +34,75 @@ function useHiveSettings(): [HiveSettings, (patch: Partial<HiveSettings>) => voi
       .catch((e) => errorToast("Couldn't save settings", e));
   };
   return [settings, save];
+}
+
+function NumberSetting({ value, min, max, step = 1, label, onSave, suffix }: { value: number; min: number; max: number; step?: number; label: string; onSave: (v: number) => void; suffix?: string }) {
+  return (
+    <span className="number-setting">
+      <input
+        type="number"
+        className="setting-input setting-number"
+        aria-label={label}
+        defaultValue={value}
+        key={value}
+        min={min}
+        max={max}
+        step={step}
+        onBlur={(e) => {
+          const v = Number(e.target.value);
+          if (Number.isFinite(v) && v !== value) onSave(Math.min(max, Math.max(min, v)));
+          else e.target.value = String(value);
+        }}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      />
+      {suffix ? <span className="muted">{suffix}</span> : null}
+    </span>
+  );
+}
+
+function FlashcardsSection() {
+  const [s, save] = useHiveSettings();
+  const r = s.review;
+  const set = (patch: Partial<HiveSettings['review']>) => save({ review: { ...r, ...patch } });
+  return (
+    <>
+      <SettingsGroup title="Flashcards">
+        <SettingRow label="Notes with cards" description="Lines like “Question :: Answer” and clozes like {{c1::word}} become cards. Choose which notes are read.">
+          <Select
+            value={r.scope}
+            options={[
+              { value: 'tagged', label: 'Notes tagged #cards' },
+              { value: 'all', label: 'Every note' },
+            ]}
+            onChange={(e) => set({ scope: e.target.value as 'tagged' | 'all' })}
+          />
+        </SettingRow>
+        <SettingRow label="New cards a day" description="The most new cards shown in a day, per deck.">
+          <NumberSetting label="New cards a day" value={r.newPerDay} min={0} max={9999} onSave={(v) => set({ newPerDay: v })} />
+        </SettingRow>
+        <SettingRow label="Reviews a day" description="The most review cards shown in a day, per deck.">
+          <NumberSetting label="Reviews a day" value={r.reviewsPerDay} min={0} max={99999} onSave={(v) => set({ reviewsPerDay: v })} />
+        </SettingRow>
+        <SettingRow label="Next day starts at" description="Hour when a new study day begins, so late-night study counts for the day before.">
+          <NumberSetting label="Next day starts at" value={r.dayStartHour} min={0} max={23} onSave={(v) => set({ dayStartHour: v })} suffix=":00" />
+        </SettingRow>
+      </SettingsGroup>
+      <SettingsGroup title="Scheduling">
+        <SettingRow label="Desired retention" description="How likely you want to be to remember a card when it comes back. Higher means more reviews. Changing it reschedules every card.">
+          <NumberSetting label="Desired retention" value={Math.round(r.retention * 100)} min={70} max={99} onSave={(v) => set({ retention: v / 100 })} suffix="%" />
+        </SettingRow>
+        <SettingRow label="Learning steps" description="Delays for new cards before they graduate, like “1m 10m”. Use m, h or d.">
+          <TextSetting label="Learning steps" value={r.learningSteps} onSave={(v) => set({ learningSteps: v })} />
+        </SettingRow>
+        <SettingRow label="Relearning steps" description="Delays for cards you forgot, like “10m”.">
+          <TextSetting label="Relearning steps" value={r.relearningSteps} onSave={(v) => set({ relearningSteps: v })} />
+        </SettingRow>
+        <SettingRow label="Maximum interval" description="The longest a card can wait between reviews.">
+          <NumberSetting label="Maximum interval" value={r.maxInterval} min={1} max={36500} onSave={(v) => set({ maxInterval: v })} suffix="days" />
+        </SettingRow>
+      </SettingsGroup>
+    </>
+  );
 }
 
 function EditorSection() {
@@ -270,6 +340,7 @@ export function Settings() {
           {open === 'editor' ? <EditorSection /> : null}
           {open === 'files' ? <FilesSection /> : null}
           {open === 'daily' ? <DailySection /> : null}
+          {open === 'flashcards' ? <FlashcardsSection /> : null}
           {open === 'appearance' ? <AppearanceSection /> : null}
           {open === 'hotkeys' ? <HotkeysSection /> : null}
           {open === 'agent' ? <AgentSection /> : null}
