@@ -7,6 +7,8 @@ import { api, createNote, errorToast, openLink, openPath } from '../lib/actions'
 import { renderNoteHtml } from '../lib/render';
 import { getState, noteTitle, setState, toast, useStore } from '../lib/store';
 import { editorFor } from './Editor';
+import { HexRoller } from './HexRoller';
+import { splitThinking } from '../lib/thinking';
 
 interface Msg {
   role: 'user' | 'assistant';
@@ -50,12 +52,20 @@ function markdownBlocks(text: string): string[] {
   return [...text.matchAll(/```(?:markdown|md)\n([\s\S]*?)```/g)].map((m) => m[1].trimEnd());
 }
 
+/** "qwen3-8b · LM Studio": the model first, since the panel is narrow and it is what changes most. */
+function modelLabel(p: { label: string; model: string }): string {
+  const model = p.model.split('/').pop() || p.model;
+  return `${model} · ${p.label.replace(/\s*\(local\)$/i, '')}`;
+}
+
 function AssistantMessage({ m, notePath }: { m: Msg; notePath: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
+  const { text, thinking } = splitThinking(m.content);
   useEffect(() => {
-    if (ref.current) ref.current.innerHTML = renderNoteHtml(m.content || (m.pending ? '…' : ''), notePath ?? '');
-  }, [m.content, m.pending, notePath]);
-  const blocks = m.pending ? [] : markdownBlocks(m.content);
+    if (ref.current) ref.current.innerHTML = renderNoteHtml(text, notePath ?? '');
+  }, [text, notePath]);
+  const blocks = m.pending ? [] : markdownBlocks(text);
+  const waiting = !!m.pending && (!text.trim() || thinking);
   const insert = (text: string) => {
     const tab = getState().panes.flatMap((p) => p.tabs).find((t) => t.path === notePath && t.kind === 'note');
     const view = tab ? editorFor(tab.id) : undefined;
@@ -73,6 +83,7 @@ function AssistantMessage({ m, notePath }: { m: Msg; notePath: string | null }) 
       <div
         ref={ref}
         className="prose msg-body"
+        hidden={!text.trim()}
         onClick={(e) => {
           const link = (e.target as HTMLElement).closest<HTMLElement>('a[data-target], a[data-external]');
           if (!link) return;
@@ -81,6 +92,7 @@ function AssistantMessage({ m, notePath }: { m: Msg; notePath: string | null }) 
           else void openLink(link.dataset.target ?? '', link.dataset.subpath || undefined, notePath ?? '', {});
         }}
       />
+      {waiting ? <HexRoller /> : null}
       {m.error ? <div className="msg-error">{m.error}</div> : null}
       {blocks.map((b, i) => (
         <div key={i} className="msg-actions">
@@ -153,6 +165,7 @@ export function Assistant({ notePath }: { notePath: string | null }) {
     );
   }
   const providerId = chatProviders.some((p) => p.id === settings.chatProvider) ? settings.chatProvider! : chatProviders[0].id;
+  const current = chatProviders.find((p) => p.id === providerId);
   const streaming = msgs.some((m) => m.pending);
 
   const send = async () => {
@@ -167,7 +180,7 @@ export function Assistant({ notePath }: { notePath: string | null }) {
       await api().ai.chat({
         id,
         providerId,
-        messages: history.map((m) => ({ role: m.role, content: m.content })),
+        messages: history.map((m) => ({ role: m.role, content: m.role === 'assistant' ? splitThinking(m.content).text : m.content })),
         context: { notePath: useNote && notePath ? notePath : undefined, selection: selection || undefined, useHive },
       });
     } catch (err) {
@@ -181,7 +194,8 @@ export function Assistant({ notePath }: { notePath: string | null }) {
         <Select
           aria-label="Model"
           value={providerId}
-          options={chatProviders.map((p) => ({ value: p.id, label: `${p.label} · ${p.model}` }))}
+          title={current ? `${current.label} · ${current.model}` : undefined}
+          options={chatProviders.map((p) => ({ value: p.id, label: modelLabel(p) }))}
           onChange={(e) => void api().ai.setChatProvider(e.target.value).then(setAiSettings)}
         />
         <Button size="sm" variant="quiet" disabled={!msgs.length || streaming} onClick={() => setMessages([])}>
