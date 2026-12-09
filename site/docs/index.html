@@ -54,7 +54,14 @@
             <li><a href="#plugins">Plugins</a></li>
             <li><a href="#settings">Settings reference</a></li>
             <li><a href="#hotkeys">Commands and hotkeys</a></li>
-            <li><a href="#design">Design system</a></li>
+            <li>
+              <a href="#design">Design and typography</a>
+              <ol>
+                <li><a href="#design-colour">Colour</a></li>
+                <li><a href="#design-type">Typography</a></li>
+                <li><a href="#design-mistakes">Mistakes it avoids</a></li>
+              </ol>
+            </li>
             <li><a href="#architecture">Architecture</a></li>
             <li><a href="#privacy">Privacy and security</a></li>
             <li><a href="#coming-soon">Coming soon</a></li>
@@ -78,8 +85,10 @@
             <li><strong>Local first.</strong> Basalt works with no account and no network. Nothing leaves your computer unless you choose a cloud model or turn on sync.</li>
             <li><strong>Built for AI, on your terms.</strong> Use the AI agent inside Basalt with any provider, or let the AI app you already pay for work in your hive through MCP. Agents can create, edit and rename notes but have no delete tool.</li>
             <li><strong>Safe by default.</strong> Keys stay in your system keychain, sync is end-to-end encrypted, and plugins and pages run in sandboxes with no internet access.</li>
-            <li><strong>Calm, structured design.</strong> Matte honey on stone, hexagons instead of circles, and plain, friendly words. See <a href="#design">Design system</a>.</li>
+            <li><strong>Calm, structured design.</strong> Matte honey on stone, hexagons instead of circles, and plain, friendly words. See <a href="#design">Design and typography</a>.</li>
           </ul>
+          <h3 id="voice">How Basalt talks</h3>
+          <p>Basalt's words are plain and warm, in sentence case. It says “you”, never “we”. Errors say what happened and what to do next, without exclamation marks. A folder of notes is a hive, never a “vault”.</p>
           <figure>
             <picture>
               <source srcset="../screenshots/basalt-dark.png" media="(prefers-color-scheme: dark)" />
@@ -734,7 +743,7 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
         <!-- ───────────────────────────── Hotkeys ───────────────────────────── -->
         <section id="hotkeys">
           <h2>Commands and hotkeys</h2>
-          <p>Every action is a command in the palette (<kbd>Ctrl/Cmd</kbd>+<kbd>P</kbd>). These have shortcuts by default; change them in <b>Settings → Hotkeys</b>. On macOS, <kbd>Ctrl/Cmd</kbd> is <kbd>Cmd</kbd>.</p>
+          <p>Every action is a command in the palette (<kbd>Ctrl/Cmd</kbd>+<kbd>P</kbd>). These have shortcuts by default; change them in <b>Settings → Hotkeys</b>. On macOS, <kbd>Ctrl/Cmd</kbd> is <kbd>Cmd</kbd>. Everything in Basalt can be done from the keyboard.</p>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Shortcut</th><th>Command</th></tr></thead>
@@ -765,17 +774,97 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
 
         <!-- ───────────────────────────── Design ───────────────────────────── -->
         <section id="design">
-          <h2>Design system</h2>
-          <p>Obsidian and basalt are the same lava. Obsidian cools in an instant into black glass: sharp, glossy, brittle. Basalt cools slowly and splits into orderly hexagonal columns that hold up a coastline. Basalt's design leans on that difference: <strong>matte, not glossy; structured, not shattered; warm, not violet.</strong></p>
-          <div class="cards">
-            <div class="card"><h4>Colour</h4><p>Honey on stone. Two first-class themes: Comb (beeswax light, the default) and Basalt (cooled-stone dark). Honey is a fill; text on it is always dark. Status colours (moss, ember, sky) always come with a word or icon. No purple anywhere.</p></div>
-            <div class="card"><h4>Type</h4><p>Four families, one job each: Bricolage Grotesque for display and headings, Hanken Grotesk for the interface, Literata for the words you write, and JetBrains Mono for code.</p></div>
-            <div class="card"><h4>Shape</h4><p>The hexagon is Basalt's round: avatars, hive crests, tags, the task cell, the toggle and the comb. Rectangles stay crisp, with radii of 2, 4 and 8px. Nothing is fully rounded.</p></div>
-            <div class="card"><h4>Space and motion</h4><p>A 4px grid. Panes divided by 1px lines, not shadows. Motion is unhurried and settles without bouncing, and reduced-motion removes transforms.</p></div>
-            <div class="card"><h4>Voice</h4><p>Plain and warm, in sentence case. Basalt says “you”, never “we”. Errors say what happened and what to do. A hive is never a “vault”.</p></div>
-            <div class="card"><h4>Accessibility</h4><p>Every text colour is checked at 4.5:1 on its grounds in both themes; focus rings and strong lines at 3:1. Everything works from the keyboard.</p></div>
+          <h2>Design and typography</h2>
+          <p>This section is about how Basalt looks and why: the thinking behind the palette, the type, the shapes and the spacing, the rules that keep them consistent, and the mistakes they're meant to prevent.</p>
+
+          <h3 id="design-idea">The idea behind it</h3>
+          <p>Obsidian and basalt are the same lava. Obsidian cools in an instant into black glass: sharp, glossy, brittle. Basalt cools slowly and splits into orderly hexagonal columns that hold up a coastline. Every design choice starts from that difference: <strong>matte, not glossy; structured, not shattered; warm, not violet.</strong></p>
+          <p>A notes app is somewhere you spend hours reading your own writing, so the design aims to be calm before it aims to be striking. Colour is used sparingly so that when something is honey-coloured, it means something. The interface steps back and the words in your notes get the best type on the screen.</p>
+
+          <h3 id="design-colour">Colour: honey on stone</h3>
+          <p>The palette comes from two things that sit naturally together: dark volcanic stone and the honey a hive makes in it. There are two themes, and both are first-class rather than one being an inverted afterthought.</p>
+          <ul>
+            <li><strong>Comb</strong> (light, the default) sits on beeswax (<code>#fbf6ea</code>) instead of pure white. A faintly warm ground is easier on the eyes over a long session and makes honey look like honey instead of a warning sign.</li>
+            <li><strong>Basalt</strong> (dark) sits on cooled stone (<code>#171513</code>), a warm near-black rather than a cold blue-grey, so the dark theme feels like the same material at night rather than a different app.</li>
+            <li><strong>Neutrals are warm in both themes.</strong> Text, lines and hover fills all lean slightly brown. Mixing a cold grey into a warm palette is what makes many themes feel muddy.</li>
+            <li><strong>Honey is the only brand colour</strong>, and it's rationed: the primary button, a filled task cell, the selected comb cell, an active tag, a switched-on toggle. If everything were honey, nothing would stand out.</li>
+            <li><strong>No purple, violet or indigo anywhere</strong>: not in charts, illustrations or plugin defaults. Part of that is identity (warm, not violet), and part is discipline. Leaving a whole hue family out makes the palette feel deliberate.</li>
+            <li><strong>Status colours are earthy too:</strong> moss for synced and success, ember for conflicts and anything destructive, sky for information and links that leave your hive. Each has a soft tint for callout backgrounds.</li>
+          </ul>
+          <h4>Why honey is a fill and not a text colour</h4>
+          <p>Bright yellows are light, so they're hard to read against light backgrounds and they can't carry white text. Basalt's rules follow from the numbers:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Pairing</th><th>Comb (light)</th><th>Basalt (dark)</th><th>So the rule is</th></tr></thead>
+              <tbody>
+                <tr><td>White text on honey</td><td>2.2:1</td><td>not used</td><td>Never put white on honey.</td></tr>
+                <tr><td>Dark text on honey</td><td>7.9:1</td><td>9.6:1</td><td>Text on a honey fill is always dark, in both themes.</td></tr>
+                <tr><td>Honey itself as text</td><td>2.0:1</td><td>9.7:1</td><td>Honey can't be text in light mode, so links use a separate honey text colour.</td></tr>
+                <tr><td>Honey text colour (<code>#8a5200</code> light, <code>#f5c25a</code> dark)</td><td>5.9:1</td><td>11.1:1</td><td>Links and active items use this, never raw honey.</td></tr>
+              </tbody>
+            </table>
           </div>
-          <p>The tokens live in <code>design-system/project/tokens.json</code> and generate the CSS used by the app and this site, so both always match. The React components are in <code>packages/ui</code>.</p>
+          <p>The same reasoning sets the bar for everything else. Every text colour is checked at 4.5:1 or better on each ground it's allowed on, in both themes. Borders of inputs and buttons and the focus ring hold 3:1. The faintest grey, used for timestamps and counts, reaches 4.7:1 on the page but only 4.2:1 on the darker sidebar, so it isn't allowed there. Thin divider lines (about 1.4:1) are purely decorative, so they're never the only edge that tells you where a control is.</p>
+          <p>If you pick your own accent in <b>Settings → Appearance</b>, Basalt derives the highlight, the tint and the link colour from it, and mixes the link colour towards your text colour so it stays readable.</p>
+
+          <h3 id="design-type">Typography</h3>
+          <p>Basalt uses four typefaces, and each has exactly one job. Giving each family a single role means you can tell what something is (your writing, the app talking, a heading, code) from the type alone.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Typeface</th><th>Job</th><th>Why this one</th></tr></thead>
+              <tbody>
+                <tr><td>Bricolage Grotesque</td><td>Note titles, headings, marketing</td><td>Chunky and slightly irregular, like cut stone. It gives headings character, which is why it's kept to headings: that irregularity would be tiring in a paragraph.</td></tr>
+                <tr><td>Hanken Grotesk</td><td>All the interface: sidebar, tabs, buttons, menus, labels</td><td>A plain, even grotesque that reads well small and stays out of the way, so the app's chrome never competes with your notes.</td></tr>
+                <tr><td>Literata</td><td>The words you write, in the editor and reading view</td><td>A serif designed for long reading on screens. Notes should read like a book, not a terminal, and a serif body makes your writing look different from the app around it.</td></tr>
+                <tr><td>JetBrains Mono</td><td>Code blocks, inline code, source mode, key hints</td><td>Monospaced with clear shapes for look-alike characters such as <code>0 O</code> and <code>1 l I</code>, which matters in links, paths and code.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h4>The scale and the reasoning behind it</h4>
+          <ul>
+            <li><strong>Body text is 17px on a 28px line.</strong> That's slightly bigger than most interfaces, because notes are read, not scanned. The line height is about 1.65 times the size, and Basalt keeps that ratio when you change the text size in Appearance so paragraphs never feel cramped or loose.</li>
+            <li><strong>Lines stop at about 68 characters</strong> (680px at the default size). Much wider and your eye loses its place going back to the start of the next line. Line width is adjustable, but readable is the default.</li>
+            <li><strong>Headings step down clearly:</strong> 48px for display, 32px for a note's title, 22px for sections. Each step is big enough that you can see the hierarchy without reading the words.</li>
+            <li><strong>Large type is tightened and small capitals are opened up.</strong> Titles get slightly negative letter spacing because big letters look too far apart at their default spacing. Small uppercase labels (12px, like <span class="ui">BACKLINKS</span>) get a little extra spacing because capitals crowd each other at small sizes.</li>
+            <li><strong>Weight carries hierarchy in the interface</strong> instead of size: the interface text is 14px throughout, with 500 for normal and 650 for the active item or a hive's name.</li>
+            <li><strong>Uppercase is a style, not the text.</strong> Labels are written in sentence case and uppercased in CSS, so screen readers don't spell them out and changing the style never means rewriting copy.</li>
+            <li><strong>Every family has a sensible fallback</strong> (system sans, Georgia, the system monospace), so if a font fails to load the hierarchy still holds.</li>
+          </ul>
+
+          <h3 id="design-shape">Shape, space and depth</h3>
+          <ul>
+            <li><strong>The hexagon is Basalt's circle.</strong> Wherever another app would use a circle or a pill, Basalt uses a hexagon: avatars, hive crests, tags, task checkboxes, the toggle, progress and the comb. Basalt columns and honeycomb cells are both hexagonal, so the shape ties the stone and the honey together.</li>
+            <li><strong>Rectangles stay crisp.</strong> Stone fractures, it doesn't round off, so corners are 2px (inline code, keys), 4px (buttons, inputs, rows) or 8px (cards, menus, the palette). Nothing is fully rounded.</li>
+            <li><strong>Everything sits on a 4px grid</strong> (4, 8, 12, 16, 24, 32, 48). A small set of steps keeps spacing consistent without anyone having to judge it by eye.</li>
+            <li><strong>Matte, not glossy.</strong> Panes are separated by 1px lines, not shadows. Shadows are short and warm and are only used for things that really float, like menus, the command palette and hover previews. No glows, glass, blur or gradients.</li>
+            <li><strong>Motion settles, it doesn't bounce.</strong> Hover feedback takes 120ms and menus 200ms, on one easing curve with no overshoot. With reduced motion turned on in your system settings, Basalt drops its transitions.</li>
+          </ul>
+
+          <h3 id="design-rules">Rules the design follows</h3>
+          <ul>
+            <li>Design both themes together. A colour isn't finished until it's checked on every ground it's allowed on, in Comb and in Basalt.</li>
+            <li>Never use colour alone to say something. Moss, ember and sky always come with a word or an icon, so the meaning survives colour blindness and greyscale.</li>
+            <li>One typeface, one job. A note title uses the title style, never bold body text, and body text is never set in the heading face.</li>
+            <li>Hexagons keep their proportions: a regular hexagon is about 1.15 times as wide as it is tall. Change the box to fit the hexagon, never squash the hexagon to fit the box.</li>
+            <li>One hex motif per control, and no hexagons as bullet points in your writing.</li>
+            <li>Honeycomb patterns are for empty states, onboarding and the website. They never sit behind note text, and they thin out by dropping cells rather than fading.</li>
+            <li>Every control shows a visible focus ring. Hexagon-shaped controls draw it on an unclipped wrapper, because clipping a shape to a hexagon also clips its shadow.</li>
+            <li>Icons are drawn on one 24px grid with a 1.75 stroke and a single colour, and missing icons are drawn to match rather than borrowed from another set.</li>
+          </ul>
+
+          <h3 id="design-mistakes">Common mistakes it avoids</h3>
+          <ul>
+            <li><strong>White text on a bright brand colour.</strong> It looks fine in a mockup and fails contrast in real use. Text on honey is dark.</li>
+            <li><strong>Using the brand colour for links on a light background.</strong> Raw honey on beeswax is 2:1. Links get their own, darker honey.</li>
+            <li><strong>A dark theme that's just the light theme inverted.</strong> Basalt's dark colours are chosen separately: honey is a little brighter, status colours are lightened, and shadows go nearly black, so each theme passes contrast on its own.</li>
+            <li><strong>Cold grey in a warm palette.</strong> Every neutral is tinted towards the stone and wax so nothing looks dirty next to honey.</li>
+            <li><strong>Pills everywhere.</strong> Fully rounded chips and buttons are the default look of a lot of apps. Basalt uses hex-ended tags and crisp rectangles instead.</li>
+            <li><strong>Too many typefaces doing too many things.</strong> Four families sounds like a lot, but because each has one fixed job they never compete.</li>
+            <li><strong>Long, full-width lines of text.</strong> The editor is held to a readable measure by default.</li>
+            <li><strong>Shadows used for structure.</strong> Stacking shadows to separate panes makes an interface feel heavy and glossy. Lines do that job; shadows are saved for things that float.</li>
+            <li><strong>Faint grey text wherever it fits.</strong> The faintest text colour is limited to timestamps and counts, and only on grounds where it passes 4.5:1.</li>
+            <li><strong>Springy, bouncy animation.</strong> It's fun once and tiring by the hundredth time you open a menu.</li>
+          </ul>
         </section>
 
         <!-- ───────────────────────────── Architecture ───────────────────────────── -->
@@ -846,7 +935,8 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
               </tbody>
             </table>
           </div>
-          <h3 id="choices">Design decisions and why</h3>
+          <p>The design tokens (colours, type, spacing and shapes) live in <code>design-system/project/tokens.json</code>. <code>scripts/build-tokens.mjs</code> turns them into the CSS used by both the app and this site, so the two always match. The React components are in <code>packages/ui</code>.</p>
+          <h3 id="choices">Engineering decisions and why</h3>
           <ul>
             <li><strong>Plain files as the source of truth.</strong> Basalt reads and writes the folder directly and keeps only rebuildable state (indexes, snapshots) in <code>.basalt/</code>. Other apps, git and agents can edit the same files, and Basalt picks up changes as they happen.</li>
             <li><strong>One engine, three front ends.</strong> The app, the CLI and the MCP server all use <code>packages/core</code>, so a rename from an agent updates links exactly like a rename in the app.</li>
