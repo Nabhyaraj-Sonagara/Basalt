@@ -716,16 +716,19 @@ await step('flashcards: study a deck, the card gets an id, the review is logged,
   await page.keyboard.press('u');
   await page.waitForFunction(() => document.querySelector('.review-counts')?.textContent?.includes('4 new'));
   assert.equal(await page.locator('.card-front').textContent(), front, 'undo brings the same card back');
-  // Again first (it comes back while learning), then Easy until the deck is done.
-  await page.keyboard.press('Space');
-  await page.keyboard.press('1');
-  for (let i = 0; i < 12 && !(await page.locator('.study-done').count()); i++) {
-    await page.waitForSelector('.study-card, .study-done');
-    if (await page.locator('.study-done').count()) break;
+  // Answer, then wait for the next card (the answer buttons go away) before revealing it.
+  const answerWith = async (key) => {
     await page.keyboard.press('Space');
     await page.waitForSelector('.answer-buttons');
-    await page.keyboard.press('4');
-    await sleep(250);
+    await page.keyboard.press(key);
+    await page.waitForFunction(() => !document.querySelector('.answer-buttons'));
+  };
+  // Again first (it comes back while learning), then Easy until the deck is done.
+  await answerWith('1');
+  for (let i = 0; i < 12; i++) {
+    await page.waitForSelector('.study-card, .study-done');
+    if (await page.locator('.study-done').count()) break;
+    await answerWith('4');
   }
   await page.locator('.study-done').waitFor();
   await shot('28-flashcards-done');
