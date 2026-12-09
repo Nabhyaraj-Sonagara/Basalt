@@ -752,6 +752,12 @@ export class ReviewStore extends EventEmitter {
     return before !== JSON.stringify(this.types.get(name.toLowerCase()) ?? null);
   }
 
+  /** Re-reads one note's cards after it was changed outside the store, and tells listeners. */
+  refresh(path: string): void {
+    this.reparse(path);
+    this.emit('change');
+  }
+
   private reparse(path: string): void {
     if (cardTypeNameOf(path)) {
       // A card type isn't a card note; when it changes, the notes that use it change too.
