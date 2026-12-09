@@ -41,11 +41,11 @@ const api: BasaltApi = {
   plugins: group('plugins', ['list', 'install', 'remove', 'reveal']) as unknown as BasaltApi['plugins'],
   connect: group('connect', ['status', 'add', 'remove', 'launchCommand']) as unknown as BasaltApi['connect'],
   review: {
-    ...(group('review', ['decks', 'next', 'answer', 'undo', 'bury', 'suspend']) as unknown as Omit<BasaltApi['review'], 'onChange'>),
+    ...(group('review', ['decks', 'next', 'answer', 'undo', 'bury', 'suspend', 'unsuspend', 'unbury', 'flag', 'setDue', 'forget', 'reposition', 'mark', 'changeDeck', 'cardInfo', 'rows', 'stats', 'sessions', 'saveSession', 'deleteSession', 'rebuildSession', 'sessionNext', 'sessionAnswer', 'customStudy', 'addCards']) as unknown as Omit<BasaltApi['review'], 'onChange'>),
     onChange: (cb) => subscribe('review:change', cb),
   },
   ai: {
-    ...(group('ai', ['signInOpenRouter', 'detectLocal', 'useLocal', 'presets', 'settings', 'saveProvider', 'removeProvider', 'setChatProvider', 'setEmbeddings', 'listModels', 'chat', 'cancel', 'illustrate', 'cancelIllustrate', 'semanticSearch', 'related', 'reindex']) as unknown as Omit<
+    ...(group('ai', ['signInOpenRouter', 'detectLocal', 'useLocal', 'presets', 'settings', 'saveProvider', 'removeProvider', 'setChatProvider', 'setEmbeddings', 'listModels', 'chat', 'cancel', 'illustrate', 'cancelIllustrate', 'flashcards', 'semanticSearch', 'related', 'reindex']) as unknown as Omit<
       BasaltApi['ai'],
       'onChat' | 'onIndexProgress'
     >),

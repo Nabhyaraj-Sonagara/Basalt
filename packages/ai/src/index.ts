@@ -8,4 +8,5 @@ export { AnthropicProvider, DEFAULT_CLAUDE_MODEL } from './providers/anthropic';
 export { OpenAIProvider, OpenAIEmbedder, openAiBaseUrl } from './providers/openai';
 export { GeminiProvider, GeminiEmbedder } from './providers/gemini';
 export * from './illustrate';
+export * from './flashcards';
 export * from './claude-console';

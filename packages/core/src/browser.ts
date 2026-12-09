@@ -16,3 +16,4 @@ export * from './uri';
 export * from './mindmap';
 export * from './cards';
 export * from './review';
+export * from './review-stats';

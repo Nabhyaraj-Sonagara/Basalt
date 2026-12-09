@@ -6,6 +6,9 @@ import type { NoteMeta, SearchMatch, SearchResult } from './types';
  *   file:  path:  content:  tag:#t  line:(…)  block:(…)  section:(…)
  *   task:  task-todo:  task-done:  match-case:  ignore-case:
  *   [property]  [property:value]  [rating:>3]
+ * Flashcard searches (cards browser and study sessions) also take:
+ *   deck:  is:new|learn|review|due|suspended|buried|leech|marked  flag:N  card:basic|reverse|cloze|N
+ *   rated:N[:1-4]  added:N  introduced:N  prop:ivl|due|reps|lapses|s|d|r|pos(>=|<=|>|<|=|!=)N
  */
 export type QueryNode =
   | { t: 'term'; v: string; phrase?: boolean }
@@ -19,7 +22,11 @@ export type QueryNode =
 
 const OPS = new Set([
   'file', 'path', 'content', 'tag', 'line', 'block', 'section', 'task', 'task-todo', 'task-done', 'match-case', 'ignore-case',
+  ...['deck', 'is', 'flag', 'card', 'rated', 'added', 'introduced', 'prop'],
 ]);
+
+/** Operators that only apply to flashcards (they match nothing in note search). */
+export const CARD_OPS = new Set(['deck', 'is', 'flag', 'card', 'rated', 'added', 'introduced', 'prop']);
 
 type Tok =
   | { k: 'word'; v: string }
@@ -284,6 +291,33 @@ export interface SearchDoc {
   title: string;
   text: string;
   meta: NoteMeta;
+  /** Set when the document is a flashcard; enables the card operators. */
+  card?: CardSearchFields;
+}
+
+/** What card operators look at. Times are epoch ms; intervals in days. */
+export interface CardSearchFields {
+  deck: string;
+  kind: 'basic' | 'reverse' | 'cloze';
+  ord: number;
+  state: 'new' | 'learning' | 'review' | 'relearning';
+  due: number | null;
+  ivl: number;
+  reps: number;
+  lapses: number;
+  s: number | null;
+  d: number | null;
+  r: number | null;
+  pos: number | null;
+  flag: number;
+  suspended: boolean;
+  buried: boolean;
+  leech: boolean;
+  added: number;
+  introduced: number | null;
+  answers: { t: number; r: number }[];
+  now: number;
+  dayStartHour: number;
 }
 
 interface Ctx {
@@ -371,6 +405,106 @@ function evalOp(op: string, arg: QueryNode, c: Ctx): boolean {
       return doc.meta.tasks.some((t) => !t.done && t.status !== '-' && sub(t.text));
     case 'task-done':
       return doc.meta.tasks.some((t) => t.done && sub(t.text));
+    default:
+      return doc.card ? evalCardOp(op, arg.t === 'term' ? arg.v : '', doc.card, doc.meta.tags) : false;
+  }
+}
+
+/** Start of the study day `offset` days from the one containing `now` (0 = today, 1 = tomorrow). */
+function studyDay(c: CardSearchFields, offset: number): number {
+  const d = new Date(c.now);
+  d.setHours(c.dayStartHour, 0, 0, 0);
+  if (d.getTime() > c.now) d.setDate(d.getDate() - 1);
+  d.setDate(d.getDate() + offset);
+  return d.getTime();
+}
+/** Start of the window "in the last n days", where 1 means today. */
+const daysAgo = (c: CardSearchFields, n: number) => studyDay(c, 1 - Math.max(1, n));
+
+function cmpNum(x: number, op: string, y: number): boolean {
+  switch (op) {
+    case '>':
+      return x > y;
+    case '<':
+      return x < y;
+    case '>=':
+      return x >= y;
+    case '<=':
+      return x <= y;
+    case '!=':
+      return x !== y;
+    default:
+      return Math.abs(x - y) < 1e-9;
+  }
+}
+
+function evalCardOp(op: string, v: string, c: CardSearchFields, tags: string[]): boolean {
+  const val = v.trim().toLowerCase();
+  switch (op) {
+    case 'deck': {
+      if (!val) return true;
+      const want = val.split(/::|\//).map((x) => x.trim()).filter(Boolean).join('/');
+      const re = new RegExp(`^${want.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}(/|$)`, 'i');
+      return re.test(c.deck);
+    }
+    case 'is': {
+      const tomorrow = studyDay(c, 1);
+      switch (val) {
+        case 'new':
+          return c.state === 'new';
+        case 'learn':
+          return c.state === 'learning' || c.state === 'relearning';
+        case 'review':
+          return c.state === 'review' || c.state === 'relearning';
+        case 'due':
+          return c.state !== 'new' && c.due != null && c.due < tomorrow && !c.suspended && !c.buried;
+        case 'suspended':
+          return c.suspended;
+        case 'buried':
+          return c.buried;
+        case 'leech':
+          return c.leech;
+        case 'marked':
+          return tags.some((t) => t.toLowerCase() === 'marked');
+        case 'flagged':
+          return c.flag > 0;
+        default:
+          return false;
+      }
+    }
+    case 'flag':
+      return c.flag === Number(val);
+    case 'card':
+      if (/^\d+$/.test(val)) return (c.kind === 'cloze' ? c.ord : c.ord + 1) === Number(val);
+      return c.kind === val;
+    case 'rated': {
+      const [days, r] = val.split(':');
+      const since = daysAgo(c, Number(days) || 1);
+      return c.answers.some((a) => a.t >= since && (!r || a.r === Number(r)));
+    }
+    case 'added':
+      return c.added >= daysAgo(c, Number(val) || 1);
+    case 'introduced':
+      return c.introduced != null && c.introduced >= daysAgo(c, Number(val) || 1);
+    case 'prop': {
+      const m = /^(ivl|due|reps|lapses|s|d|r|pos)\s*(>=|<=|!=|>|<|=)\s*(-?\d+(?:\.\d+)?)$/.exec(val);
+      if (!m) return false;
+      const [, name, cmp, numText] = m;
+      const n = Number(numText);
+      let x: number | null;
+      switch (name) {
+        case 'due':
+          // Days from today: 0 = due today, negative = overdue.
+          x = c.due == null || c.state === 'new' ? null : Math.floor((c.due - studyDay(c, 0)) / 86400000);
+          break;
+        case 'ivl':
+          x = c.state === 'new' ? null : c.ivl;
+          break;
+        default:
+          x = (c as unknown as Record<string, number | null>)[name];
+      }
+      return x != null && cmpNum(x, cmp, n);
+    }
     default:
       return false;
   }

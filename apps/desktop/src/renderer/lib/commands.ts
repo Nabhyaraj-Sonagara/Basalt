@@ -14,6 +14,8 @@ import {
   openRandomNote,
   openTable,
   openReview,
+  openCards,
+  openStats,
   openUniqueNote,
   promptNewFolder,
   promptRename,
@@ -68,6 +70,21 @@ export const COMMANDS: Command[] = [
   { id: 'comb', name: 'Open comb view', icon: 'comb', hotkey: 'Mod+G', run: () => openComb() },
   { id: 'table', name: 'Open a table of notes', icon: 'task', run: () => openTable() },
   { id: 'review', name: 'Study flashcards', icon: 'task', run: () => openReview() },
+  { id: 'cards-browse', name: 'Browse flashcards', icon: 'search', run: () => openCards() },
+  { id: 'cards-stats', name: 'Flashcard statistics', icon: 'comb', run: () => openStats() },
+  { id: 'cards-info', name: 'Show card info', icon: 'info', run: () => setState({ rightView: 'card' }) },
+  {
+    id: 'cards-generate',
+    name: 'Generate flashcards from this note',
+    icon: 'highlight',
+    when: () => hasNote() && !isMapNote(),
+    run: () => {
+      const t = activeTab()!;
+      const view = editorFor(t.id);
+      const sel = view ? view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to) : '';
+      setState({ generateCards: { path: t.path!, selection: sel.trim() ? sel : undefined } });
+    },
+  },
   { id: 'toggle-reading', name: 'Toggle reading view', icon: 'note', hotkey: 'Mod+E', when: hasNote, run: () => toggleReading() },
   { id: 'mode-live', name: 'Edit in live preview', icon: 'note', when: hasNote, run: () => setMode('live') },
   { id: 'mode-source', name: 'Edit as source', icon: 'note', when: hasNote, run: () => setMode('source') },

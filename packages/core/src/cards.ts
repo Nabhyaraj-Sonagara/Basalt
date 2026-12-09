@@ -327,3 +327,39 @@ export function writeBlockId(text: string, line: number, id: string): string {
   lines[line] = `${body} ^${id}${cr ? '\r' : ''}`;
   return lines.join('\n');
 }
+
+/**
+ * Adds card lines to a note: under a `## Flashcards` heading (made at the end if missing),
+ * and tags the note `cards` so the cards are read.
+ */
+export function appendCards(note: string, lines: string[], tagged: boolean): string {
+  let text = note.replace(/\s*$/, '');
+  if (!tagged) {
+    const fm = /^---\n([\s\S]*?)\n---(\n|$)/.exec(text);
+    if (fm) {
+      const body = fm[1];
+      const inline = /^tags:\s*\[(.*)\]\s*$/m.exec(body);
+      const list = /^tags:\s*$/m.exec(body);
+      let next: string;
+      if (inline) next = body.replace(inline[0], `tags: [${[inline[1].trim(), 'cards'].filter(Boolean).join(', ')}]`);
+      else if (list) next = body.replace(list[0], 'tags:\n  - cards');
+      else if (/^tags:\s*\S/m.test(body)) next = body.replace(/^tags:\s*(.+)$/m, (_m, v: string) => `tags: [${v.trim()}, cards]`);
+      else next = `${body}\ntags: [cards]`;
+      text = `---\n${next}\n---${text.slice(fm[0].length).startsWith('\n') ? '' : '\n'}${text.slice(fm[0].length)}`;
+    } else {
+      text = `---\ntags: [cards]\n---\n${text}`;
+    }
+  }
+  const block = lines.join('\n');
+  const heading = /^##\s+Flashcards\s*$/m.exec(text);
+  if (heading) {
+    // Insert at the end of that section: before the next heading of level 1–2, or at the end.
+    const after = heading.index + heading[0].length;
+    const rest = text.slice(after);
+    const next = /\n#{1,2}\s/.exec(rest);
+    const at = next ? after + next.index : text.length;
+    const before = text.slice(0, at).replace(/\s*$/, '');
+    return `${before}\n${block}\n${next ? `\n${text.slice(at).replace(/^\n+/, '')}` : ''}`.replace(/\n*$/, '\n');
+  }
+  return `${text}\n\n## Flashcards\n\n${block}\n`;
+}

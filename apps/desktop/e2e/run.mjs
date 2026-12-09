@@ -46,7 +46,9 @@ const fakeModel = createServer((req, res) => {
           res.end('data: [DONE]\n\n');
         }, 2500);
       }
-      const answer = /mind map/i.test(system) ? '# Welcome\n\n- Try things\n  - Comb view\n- Install' : 'Here it is:\n```mermaid\nflowchart TD\n  A["Idea"] --> B["Ship"]\n```';
+      const answer = /spaced-repetition flashcards/i.test(system)
+        ? 'Here are your cards:\n1. What kind of rock is basalt? :: Volcanic\n- Lava ::: Molten rock above ground\n* {{c1::Iceland}} is mostly basalt.\nHope that helps!'
+        : /mind map/i.test(system) ? '# Welcome\n\n- Try things\n  - Comb view\n- Install' : 'Here it is:\n```mermaid\nflowchart TD\n  A["Idea"] --> B["Ship"]\n```';
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: answer } }] })}\n\n`);
       return res.end('data: [DONE]\n\n');
@@ -78,7 +80,7 @@ async function step(name, fn) {
     results.push(['ok', name]);
   } catch (e) {
     // First line, plus Playwright's reason when an action kept retrying (covered, moving, hidden…).
-    const why = e.message.split('\n').filter((l) => /intercepts pointer|not stable|not visible|outside of the viewport|detached/.test(l)).slice(-2).map((l) => l.trim());
+    const why = e.message.split('\n').filter((l) => /intercepts pointer|not stable|not visible|outside of the viewport|detached|waiting for/.test(l)).slice(-2).map((l) => l.trim());
     results.push(['FAIL', name, [e.message.split('\n')[0], ...why].join(' | ')]);
     await shot(`fail-${name.replace(/\W+/g, '-')}`).catch(() => {});
   }
@@ -748,6 +750,146 @@ await step('flashcards: study a deck, the card gets an id, the review is logged,
   await page.keyboard.press(`${mod}+P`);
   await page.keyboard.type('switch light and dark');
   await page.keyboard.press('Enter');
+});
+
+await step('flashcards: deck options, flags and card info', async () => {
+  await clearToasts();
+  const geo = page.locator('.deck-row', { hasText: 'Geography' }).first();
+  await geo.click();
+  await page.locator('.deck-overview button', { hasText: 'Options' }).click();
+  await page.waitForSelector('.dialog-deck-options');
+  await page.locator('.dialog-deck-options button', { hasText: 'New preset' }).click();
+  await page.fill('.dialog-deck-options .preset-bar input', 'Geo slow');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.dialog-deck-options select')?.selectedOptions[0]?.textContent === 'Geo slow');
+  const perDay = page.locator('.dialog-deck-options input[aria-label="New cards a day"]');
+  await perDay.fill('1');
+  await perDay.press('Enter');
+  await sleep(500);
+  const settings = JSON.parse(read('.basalt/settings.json'));
+  const preset = settings.review.presets.find((p) => p.name === 'Geo slow');
+  assert.equal(preset.newPerDay, 1);
+  assert.equal(settings.review.deckPresets.Geography, preset.id);
+  await shot('31-flashcards-deck-options');
+  await page.locator('.dialog-deck-options button', { hasText: 'Done' }).click();
+  assert.match(await page.locator('.deck-overview').textContent(), /Geo slow options/);
+
+  // A subdeck uses its parent's preset: one new card a day out of three.
+  writeFileSync(join(hive, 'Rivers.md'), '---\ndeck: Geography::Rivers\n---\n#cards\n\nLongest river in Peru :: Ucayali\nRiver through Paris :: Seine\nRiver through Lima :: Rímac\n');
+  const rivers = page.locator('.deck-row', { hasText: 'Rivers' });
+  await rivers.waitFor();
+  assert.equal((await rivers.locator('.count-new').textContent()).trim(), '1');
+  await rivers.click();
+  await page.locator('.deck-overview button', { hasText: 'Study Rivers' }).click();
+  await page.waitForSelector('.study-card');
+  await page.keyboard.press(`${mod}+1`);
+  await page.waitForSelector('.study-card .flag-chip.flag-1');
+  assert.equal((await page.locator('.study-card .flag-chip').textContent()).trim(), 'Red flag');
+  await page.keyboard.press('*');
+  await page.waitForSelector('.study-card .state-chip.marked');
+  await page.keyboard.press('i');
+  await page.waitForSelector('.card-info');
+  assert.match(await page.locator('.card-info').textContent(), /New/);
+  await page.keyboard.press('Space');
+  await page.waitForSelector('.answer-buttons');
+  await shot('32-flashcards-flag-and-info');
+  await page.keyboard.press('3');
+  await page.waitForFunction(() => !document.querySelector('.answer-buttons'));
+  assert.match(read('Rivers.md'), /tags:[\s\S]*marked/);
+  const log = readdirSync(join(hive, '.basalt/review/log'));
+  const events = readdirSync(join(hive, '.basalt/review/log', log[0])).flatMap((f) => read(`.basalt/review/log/${log[0]}/${f}`).trim().split('\n').map((l) => JSON.parse(l)));
+  assert.ok(events.some((e) => e.k === 'flag' && e.f === 1));
+  await page.locator('.study-head button', { hasText: 'Decks' }).click();
+});
+
+await step('flashcards: a study session across decks, without moving cards', async () => {
+  await clearToasts();
+  await page.locator('.sessions-head button', { hasText: 'New session' }).click();
+  await page.waitForSelector('.dialog[aria-label="Study session"]');
+  await page.fill('.dialog[aria-label="Study session"] .dialog-field:has-text("Name") input', 'Rivers ahead');
+  await page.fill('.dialog[aria-label="Study session"] .dialog-field:has-text("Search") input', 'deck:Geography::Rivers is:new');
+  await page.locator('.dialog[aria-label="Study session"] button', { hasText: 'Create and study' }).click();
+  await page.waitForSelector('.study-card');
+  assert.equal((await page.locator('.study-deck').textContent()).trim(), 'Rivers ahead');
+  assert.ok((await page.locator('.review-counts').textContent()).includes('2 new'), 'the session ignores the daily limit');
+  await page.keyboard.press('Space');
+  await page.waitForSelector('.answer-buttons');
+  await page.keyboard.press('3');
+  await page.waitForFunction(() => document.querySelector('.review-counts')?.textContent?.includes('1 new'));
+  await page.locator('.study-head button', { hasText: 'Decks' }).click();
+  await page.locator('.session-row', { hasText: 'Rivers ahead' }).waitFor();
+  await shot('33-flashcards-sessions');
+  assert.doesNotMatch(read('Rivers.md'), /deck: (?!Geography::Rivers)/, 'cards stay in their deck');
+});
+
+await step('flashcards: browse, search and suspend cards', async () => {
+  await clearToasts();
+  await palette('Browse flashcards');
+  await page.waitForSelector('.cards-table');
+  const search = page.locator('.cards-view .view-toolbar input').first();
+  await search.fill('deck:Geography::Rivers');
+  await page.waitForFunction(() => document.querySelectorAll('.cards-table tbody tr').length === 3);
+  // Each search shows a different set, so wait for the rows it should show (the list updates after a pause).
+  const rowsAre = (texts) => page.waitForFunction((t) => {
+    const rows = [...document.querySelectorAll('.cards-table tbody tr')].map((r) => r.textContent);
+    return rows.length === t.length && t.every((x) => rows.some((r) => r.includes(x)));
+  }, texts);
+  await search.fill('flag:1');
+  await rowsAre(['Longest river in Peru']);
+  await search.fill('deck:Geography is:new');
+  await rowsAre(['River through Lima']);
+  await page.locator('.cards-table tbody tr .cards-check input').first().check();
+  await page.waitForSelector('.cards-actions');
+  await page.locator('.cards-actions button', { hasText: 'Suspend' }).click();
+  await page.waitForSelector('.cards-table tbody tr.suspended');
+  await search.fill('deck:Geography');
+  await page.waitForFunction(() => document.querySelectorAll('.cards-table tbody tr').length >= 7);
+  await shot('34-flashcards-browser');
+});
+
+await step('flashcards: statistics as charts and as tables', async () => {
+  await palette('Flashcard statistics');
+  await page.waitForSelector('.stat-tiles');
+  assert.match(await page.locator('.stat-tile').first().textContent(), /Studied today\s*\d+/);
+  await page.waitForSelector('.stats-panel svg');
+  await sleep(300);
+  await shot('35-flashcards-stats');
+  await page.evaluate(() => document.querySelector('.review.stats')?.scrollTo(0, 1e6));
+  await sleep(200);
+  await shot('35b-flashcards-stats-charts');
+  await page.evaluate(() => document.querySelector('.review.stats')?.scrollTo(0, 0));
+  await page.locator('.stats-panel svg .chart-hit').first().hover();
+  await page.waitForSelector('.chart-tip');
+  const theme = await page.evaluate(() => document.documentElement.dataset.theme);
+  await palette('switch light and dark');
+  await page.waitForFunction((t) => document.documentElement.dataset.theme !== t, theme);
+  await sleep(300);
+  await shot('36-flashcards-stats-other-theme');
+  await palette('switch light and dark');
+  await page.locator('.stats-controls button[role="switch"]').click();
+  await page.waitForSelector('.chart-table');
+});
+
+await step('flashcards: generate cards from a note with the assistant', async () => {
+  await clearToasts();
+  await page.keyboard.press(`${mod}+O`);
+  await page.keyboard.type('Welcome');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.cm-content');
+  await palette('Generate flashcards from this note');
+  await page.waitForSelector('.dialog-generate-cards');
+  await page.locator('.dialog-generate-cards button', { hasText: 'Write cards' }).click();
+  await page.waitForSelector('.generated-card');
+  assert.equal(await page.locator('.generated-card').count(), 3);
+  await page.locator('.generated-card', { hasText: 'Lava' }).locator('input').uncheck();
+  await shot('37-flashcards-generate');
+  await page.locator('.dialog-generate-cards button', { hasText: 'Add 2 cards' }).click();
+  await page.waitForSelector('.dialog-generate-cards', { state: 'detached' });
+  await sleep(500);
+  const md = read('Welcome.md');
+  assert.match(md, /tags:[\s\S]*cards/);
+  assert.match(md, /## Flashcards\n\nWhat kind of rock is basalt\? :: Volcanic\n\{\{c1::Iceland\}\} is mostly basalt\.\n$/);
+  assert.doesNotMatch(md, /Lava/);
 });
 
 await step('no renderer errors', async () => {

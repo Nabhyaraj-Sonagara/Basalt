@@ -1,7 +1,7 @@
 // The contract between the Electron main process and the renderer.
-import type { Backlink, FileEntry, Graph, HiveSettings, SearchResult, TreeNode, UnlinkedMention, QueryRow, NoteQuery, PropertyInfo, DeckNode, ReviewRating, StudyStep } from '@basalt/core/browser';
-import type { ProviderConfig, ChatMessage, SemanticHit, ProviderKind, ChatImage, IllustrationKind } from '@basalt/ai/types-only';
-export type { ChatImage, IllustrationKind };
+import type { Backlink, FileEntry, Graph, HiveSettings, SearchResult, TreeNode, UnlinkedMention, QueryRow, NoteQuery, PropertyInfo, DeckNode, ReviewRating, StudyStep, CardInfo, CardRow, CustomStudy, FlagNumber, ReviewStats, StatsRange, StudySession } from '@basalt/core/browser';
+import type { ProviderConfig, ChatMessage, SemanticHit, ProviderKind, ChatImage, IllustrationKind, FlashcardStyle } from '@basalt/ai/types-only';
+export type { ChatImage, IllustrationKind, FlashcardStyle };
 
 export interface NoteSummary {
   path: string;
@@ -84,6 +84,25 @@ export interface PluginInfo {
   folder: string;
   manifest?: PluginManifest;
   error?: string;
+}
+
+export interface FlashcardsRequest {
+  /** Lets the renderer cancel the request (with cancelIllustrate). */
+  id?: string;
+  notePath: string;
+  /** Only this part of the note. */
+  selection?: string;
+  count: number;
+  style: FlashcardStyle;
+  instructions?: string;
+  providerId?: string;
+}
+
+export interface GeneratedCard {
+  line: string;
+  kind: 'basic' | 'reverse' | 'cloze';
+  front: string;
+  back: string;
 }
 
 export interface IllustrateRequest {
@@ -269,9 +288,37 @@ export interface BasaltApi {
     /** Undoes the last answer or action; resolves with the card it applied to. */
     undo(): Promise<string | null>;
     /** Hides a card until tomorrow. */
-    bury(id: string): Promise<void>;
+    bury(id: string | string[]): Promise<void>;
     /** Hides a card until it is unsuspended. */
-    suspend(id: string): Promise<void>;
+    suspend(id: string | string[]): Promise<void>;
+    unsuspend(ids: string[]): Promise<void>;
+    unbury(ids: string[]): Promise<void>;
+    /** Sets a flag (1–6), or clears it with 0. */
+    flag(ids: string[], flag: FlagNumber): Promise<void>;
+    /** Days from today: `0`, `3`, `1-7`, with `!` to also set the interval. */
+    setDue(ids: string[], spec: string): Promise<void>;
+    /** Resets cards to new; `counts` also clears reviews and lapses. */
+    forget(ids: string[], counts: boolean): Promise<void>;
+    reposition(ids: string[], start: number, step: number): Promise<void>;
+    /** Toggles the `marked` tag on the cards' notes; resolves with whether they are now marked. */
+    mark(ids: string[]): Promise<boolean>;
+    /** Sets `deck:` on the cards' notes; resolves with the number of notes changed. */
+    changeDeck(ids: string[], deck: string): Promise<number>;
+    cardInfo(id: string): Promise<CardInfo | null>;
+    /** Cards matching a search, for the cards browser. */
+    rows(query: string): Promise<CardRow[]>;
+    stats(opts: { deck?: string; search?: string; range?: StatsRange }): Promise<ReviewStats>;
+    sessions(): Promise<StudySession[]>;
+    saveSession(session: StudySession): Promise<StudySession>;
+    deleteSession(id: string): Promise<void>;
+    /** Gathers a session's cards again; resolves with how many it has. */
+    rebuildSession(id: string): Promise<number>;
+    sessionNext(id: string, skip?: string[]): Promise<StudyStep>;
+    sessionAnswer(id: string, card: string, rating: ReviewRating, ms?: number): Promise<string>;
+    /** Raises today's limits, or saves a session; resolves with the session, if one was made. */
+    customStudy(choice: CustomStudy): Promise<StudySession | null>;
+    /** Appends card lines under “## Flashcards” and tags the note #cards if needed; resolves with its card count. */
+    addCards(notePath: string, lines: string[]): Promise<number>;
     /** Cards, decks or history changed (an edit, an answer, or a sync from another device). */
     onChange(cb: () => void): () => void;
   };
@@ -293,6 +340,8 @@ export interface BasaltApi {
     /** Asks the chat model for a mind-map outline or Mermaid diagram of a note or picture. */
     illustrate(req: IllustrateRequest): Promise<{ text: string }>;
     cancelIllustrate(id: string): Promise<void>;
+    /** Asks the chat model for flashcards from a note; nothing is written until review.addCards. */
+    flashcards(req: FlashcardsRequest): Promise<{ cards: GeneratedCard[] }>;
     onChat(cb: (e: ChatEvent) => void): () => void;
     semanticSearch(query: string): Promise<SemanticHit[]>;
     related(path: string, unlinkedOnly?: boolean): Promise<SemanticHit[]>;

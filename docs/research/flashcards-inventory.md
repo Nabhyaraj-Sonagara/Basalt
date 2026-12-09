@@ -107,20 +107,20 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
 | Deck list with New, Learn and Due counts per deck and subdeck | **Flashcards** tab (`ViewKind 'review'`), with the deck tree from folders or `deck:` | R1 · done |
 | Deck overview, then study, then congratulations | Same flow | R1 · done |
 | Question, then Show answer, then Again, Hard, Good or Easy, with the next interval on each button | Same. Keys 1–4; Space means Good | R1 · done |
-| Learning and relearning steps, graduating and easy interval | One hive-wide setting now; per preset in R2. FSRS sets the graduating and easy intervals | R1 · done |
+| Learning and relearning steps, graduating and easy interval | Per preset. FSRS sets the graduating and easy intervals | R1 · done; per preset R2 · done |
 | FSRS: desired retention, parameters, fuzz | ts-fsrs, default parameters (optimizing them is R4) | R1 · done |
 | Day rollover hour; learn-ahead limit (20 min) | Settings | R1 · done |
 | Undo the last answer | Writes a compensating log entry | R1 · done |
 | Edit during review | Opens the source note at the card's line in a new tab | R1 · done |
-| Bury card, bury note; suspend card, suspend note | Logged actions | R1 · done for cards; whole notes in R2 |
-| Daily limits: new per day, max reviews per day, limit scopes, "limits start from top", "new cards ignore review limit" | Per preset or deck | R2 |
-| Display order: gather order, sort order, new/review mix, interday learning order, review sort order | Per preset | R2 |
-| Bury siblings: new, review, interday learning | Per preset | R2 |
-| Flags 1–7, mark note | Flags logged; mark adds the `#marked` tag | R2 |
-| Card info: position, interval, ease or stability, history | Panel in the right sidebar | R2 |
-| Set due date (`60-90`, `!`), reset/forget (keep or reset position and counts), reposition | Logged actions | R2 |
-| Leech threshold and action (tag and suspend) | Adds the `#leech` tag to the note | R2 |
-| Timers: max answer seconds, on-screen timer | Logged `time_ms` | R2 |
+| Bury card, bury note; suspend card, suspend note | Logged actions. A note's cards can be suspended together from the browser ("Cards in this note") | R1 · done for cards; a one-key "whole note" action in R3 |
+| Daily limits: new per day, max reviews per day, limit scopes, "limits start from top", "new cards ignore review limit" | Per preset, chosen per deck in **Deck options**; subdecks inherit their parent's preset | R2 · done |
+| Display order: gather order, sort order, new/review mix, interday learning order, review sort order | Per preset | R2 · done |
+| Bury siblings: new, review, interday learning | Per preset; undo brings the siblings back too | R2 · done |
+| Flags 1–7, mark note | Flags 1–6 logged (Red, Orange, Green, Blue, Pink, Turquoise; Anki's purple is left out because the design forbids purple), `Ctrl/⌘+1–6`; `*` adds the `#marked` tag | R2 · done |
+| Card info: position, interval, ease or stability, history | **Card info** panel in the right sidebar (`I` while studying) | R2 · done |
+| Set due date (`60-90`, `!`), reset/forget (keep or reset position and counts), reposition | Logged actions, from the cards browser | R2 · done |
+| Leech threshold and action (tag and suspend) | Adds the `#leech` tag to the note | R2 · done |
+| Timers: max answer seconds, on-screen timer | Logged `ms`, capped per preset | R2 · done |
 | Auto-advance: question and answer seconds | | R3 |
 | Type-in answer (`{{type:Field}}`, with `nc` and `ci`) and the diff display | In card types | R3 |
 | Audio: autoplay, replay, skip question on replay | `![[file.mp3]]` embeds | R3 |
@@ -134,16 +134,16 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
 ### Filtered decks and custom study
 | Anki capability | Basalt | Status |
 |---|---|---|
-| Filtered deck: search, limit, order, second filter | **Study session from a search**, saved like a saved search | R2 |
-| Reschedule on or off (preview mode with Again, Hard and Good delays) | Same | R2 |
-| Rebuild, empty, delete; cards return to their home deck | Virtual: sessions never move cards, so emptying a session is a no-op | R2 |
-| Custom study: extra new or review cards today, review forgotten, review ahead, preview new, by state or tag | Presets over the session builder | R2 |
+| Filtered deck: search, limit, order, second filter | **Study sessions**: a saved search with a limit, order and optional second search | R2 · done |
+| Reschedule on or off (preview mode with Again, Hard and Good delays) | Same; preview answers are not logged | R2 · done |
+| Rebuild, empty, delete; cards return to their home deck | Virtual: sessions never move cards, so emptying a session is a no-op | R2 · done |
+| Custom study: extra new or review cards today, review forgotten, review ahead, preview new, by state or tag | **Custom study** dialog over the session builder | R2 · done |
 
 ### Notes, templates and the editor
 | Anki capability | Basalt | Status |
 |---|---|---|
 | Basic, reversed, optional reversed, cloze | Markdown syntax above | R1 · done; optional reversed in R3 with card types |
-| Duplicate check on the first field | Warning in the editor gutter | R2 |
+| Duplicate check on the first field | Warning in the editor gutter | R3, with find duplicates |
 | Note types with fields, templates and CSS | **Card types**: `Card types/<Name>.md` with `## Front`, `## Back` and `## Styling` sections. Fields come from the note's properties or `## Field` headings | R3 |
 | Template syntax: `{{Field}}`, `{{FrontSide}}`, `{{#F}}`/`{{^F}}`, `text:`, `hint:`, `type:`, `cloze:`, special fields (`Tags`, `Deck`, `Subdeck`, `Card`, `Type`, `CardFlag`) | A small Mustache-style renderer written from the manual's description | R3 |
 | Card generation rule: front must be non-empty; "Empty Cards" tool | Same rule; the tool lists cards that would no longer be generated | R3 |
@@ -155,20 +155,20 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
 ### Browse and search
 | Anki capability | Basalt | Status |
 |---|---|---|
-| Card browser: cards or notes mode, columns, sort, row colours | **Cards** table view, built on the existing `table` view | R2 |
-| Search: `deck:`, `tag:`, `card:`, `note:`, `is:due/new/learn/review/suspended/buried`, `flag:N`, `prop:ivl/due/reps/lapses/ease/s/d/r`, `rated:N[:ease]`, `added:N`, `introduced:N`, `edited:N` | New operators added to Basalt's search language (`packages/core/src/search.ts`), which already has `tag:`, `path:`, regex, `and`/`or`/`-` and properties | R2 |
-| Bulk actions: change deck, tags, suspend, flag, set due, reset, reposition, delete | Selection actions | R2 |
+| Card browser: cards or notes mode, columns, sort, row colours | **Cards** tab: sortable columns, multi-select, flag and suspended row styles (cards mode only) | R2 · done |
+| Search: `deck:`, `tag:`, `card:`, `note:`, `is:due/new/learn/review/suspended/buried`, `flag:N`, `prop:ivl/due/reps/lapses/ease/s/d/r`, `rated:N[:ease]`, `added:N`, `introduced:N`, `edited:N` | New operators added to Basalt's search language (`packages/core/src/search.ts`), which already has `tag:`, `path:`, regex, `and`/`or`/`-` and properties. Card searches add `deck:`, `card:`, `is:`, `flag:`, `prop:` (ivl, due, reps, lapses, s, d, r, pos), `rated:`, `added:` and `introduced:`; `note:` is `path:`, and `edited:` waits for R3 | R2 · done |
+| Bulk actions: change deck, tags, suspend, flag, set due, reset, reposition, delete | Selection actions (deleting stays an edit in the note) | R2 · done |
 | Find and replace (with regex), find duplicates | Hive-wide find and replace scoped to card text | R3 |
 | Saved searches in the sidebar | Already exist | — |
 
 ### Statistics
 | Anki capability | Basalt | Status |
 |---|---|---|
-| Today: reviews, Again count, correct %, learn/review/relearn/filtered counts | Stats tab, computed from the log | R2 |
-| Future due, calendar heatmap, reviews by day/week/month, card counts, review time | | R2 |
-| Intervals; ease, or for FSRS: stability, difficulty, retrievability | | R2 |
+| Today: reviews, Again count, correct %, learn/review/relearn/filtered counts | **Statistics** tab, computed from the log | R2 · done |
+| Future due, calendar heatmap, reviews by day/week/month, card counts, review time | Hand-drawn SVG charts with tooltips and a table view; the heatmap is hex cells | R2 · done |
+| Intervals; ease, or for FSRS: stability, difficulty, retrievability | | R2 · done |
 | Hourly breakdown, answer buttons, true retention table | | R3 |
-| Deck, collection or search scope; 12 months, all, or deck life | | R2 |
+| Deck, collection or search scope; 12 months, all, or deck life | Deck or collection; month, quarter, year or all. A search scope is in the API (`review_stats`) but not yet the tab | R2 · done; search scope in the tab R3 |
 | Save PDF | Print to PDF (Electron) | R3 |
 
 ### Import, export and interop
@@ -185,16 +185,16 @@ Status: **R1** = first release · **R2** · **R3** · **R4** = later · **–** 
 | AnkiWeb sync | – AnkiWeb is a private service. Use `.apkg` export instead | – |
 | Self-hosted sync server | Basalt's sync server already exists (`apps/sync-server`) | — |
 | Profiles | Hives are the equivalent | — |
-| Automatic backups | Snapshots exist. Add a monthly zip of `.basalt/review/` | R2 |
+| Automatic backups | Snapshots exist; the logs are append-only and synced, so every device holds a copy. A monthly zip of `.basalt/review/` | R3 |
 | Python add-ons | – Not compatible. The plugin SDK gains `cards.*` and review hooks | R3 (SDK) |
 
 ### Beyond Anki (what Basalt adds)
 | Capability | Status |
 |---|---|
-| **Generate cards from a note or selection with AI**, previewed before insertion. Reuses the illustrate dialog flow and the providers in `packages/ai` | R2 |
-| **MCP tools**: `cards_due`, `review_stats`, `create_cards`, `card_history`, so agents can author cards and coach. Reviews stay with the human | R2 |
-| **CLI**: `basalt cards due`, `basalt cards stats`, `basalt review` (study in the terminal), `basalt cards import deck.apkg` | R2/R3 |
-| "Why did I get this wrong?" Opens the card's source note and its backlinks | R1 · done for the note; backlinks in R2 |
+| **Generate cards from a note or selection with AI**, previewed before insertion. Reuses the illustrate dialog flow and the providers in `packages/ai` | R2 · done |
+| **MCP tools**: `cards_due`, `review_stats`, `create_cards`, `card_history`, so agents can author cards and coach. Reviews stay with the human | R2 · done |
+| **CLI**: `basalt cards due`, `basalt cards stats`, `basalt review` (study in the terminal), `basalt cards import deck.apkg` | R2 · done (`cards list/due/stats/add`, `review`); import in R3 |
+| "Why did I get this wrong?" Opens the card's source note and its backlinks | R1 · done for the note; the note's backlinks show in the right sidebar once it is open |
 | Cards from mind maps (each branch is a card) and from tasks | R4 |
 
 ## Plan
