@@ -1089,6 +1089,42 @@ await step('flashcards: import a CSV deck and export an Anki package', async () 
   assert.equal(readFileSync(target).subarray(0, 2).toString(), 'PK', 'an Anki package is a zip file');
 });
 
+await step('plugins: read cards and hear about answers', async () => {
+  await clearToasts();
+  const dir = join(hive, '.basalt/plugins/e2e-cards');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ id: 'e2e-cards', name: 'E2E cards', version: '0.1.0', permissions: ['read'] }));
+  writeFileSync(
+    join(dir, 'main.js'),
+    `basalt.commands.add({ id: 'count', name: 'Count Spanish cards' }, async () => {
+  const all = await basalt.cards.list('deck:Spanish');
+  const due = await basalt.cards.due('Spanish');
+  basalt.ui.toast(all.length + ' Spanish cards, ' + due.counts.new + ' new, first: ' + all[0].front);
+});
+basalt.commands.add({ id: 'add', name: 'Try to add a card' }, () => basalt.cards.add('Welcome.md', ['a :: b']));
+basalt.on('card-answered', (d) => basalt.ui.status('answered ' + d.rating + ' ' + d.card.slice(0, 2)));
+basalt.ui.status('cards ready');`,
+  );
+  await page.keyboard.press(`${mod}+,`);
+  await page.locator('.settings-nav button:text("Plugins")').click();
+  await page.locator('button:has-text("Reload")').click();
+  await page.locator('.bs-setting', { hasText: 'E2E cards' }).locator('[role=switch]').click();
+  await page.locator('.dialog button:has-text("Turn on")').click();
+  await page.locator('.dialog').waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await page.locator('.plugin-status[data-plugin="e2e-cards"]', { hasText: 'cards ready' }).waitFor({ timeout: 10000 });
+  await palette('E2E cards: Count Spanish cards');
+  await page.getByText('2 Spanish cards, 2 new, first: hola').waitFor({ timeout: 5000 });
+  await palette('E2E cards: Try to add a card');
+  await page.getByText(/wasn't allowed to create and change notes/).waitFor({ timeout: 5000 });
+  await page.locator('.deck-overview button', { hasText: 'Study Spanish' }).click();
+  await page.waitForSelector('.study-card');
+  await page.keyboard.press('Space');
+  await page.waitForSelector('.answer-buttons');
+  await page.keyboard.press('4');
+  await page.locator('.plugin-status[data-plugin="e2e-cards"]', { hasText: 'answered 4 c-' }).waitFor({ timeout: 5000 });
+});
+
 await step('no renderer errors', async () => {
   assert.deepEqual(errors, []);
 });

@@ -3,6 +3,7 @@ import { Button, EmptyState, Kbd } from '@basalt/ui';
 import { FLAGS, formatInterval, type DeckNode, type FlagNumber, type ReviewRating, type StudySession, type StudyStep } from '@basalt/core/browser';
 import { api, createNote, errorToast, openCards, openLink, openPath, openStats, showCardInfo } from '../lib/actions';
 import { formatHotkey } from '../lib/commands';
+import { cardAnswered } from '../lib/plugins';
 import { getState, setState, toast, useStore } from '../lib/store';
 import { CustomStudyDialog, DeckOptionsDialog, SessionDialog } from './ReviewDialogs';
 import { StudyFace, stopSounds } from './StudyFace';
@@ -177,8 +178,8 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
     setBusy(true);
     try {
       const ms = Date.now() - shownAt.current;
-      if ('session' in source) await api().review.sessionAnswer(source.session.id, card.card.id, r, ms);
-      else await api().review.answer(card.card.id, r, ms);
+      const stable = 'session' in source ? await api().review.sessionAnswer(source.session.id, card.card.id, r, ms) : await api().review.answer(card.card.id, r, ms);
+      cardAnswered(stable, r, ms);
       setDone((n) => n + 1);
       await loadNext(source);
     } catch (e) {
