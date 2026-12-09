@@ -57,5 +57,6 @@ Plugins run in sandboxed frames with **no internet access** and no access to Bas
 | `cards.stats({ deck?, search?, range? })` | read | The numbers behind the Statistics tab. `range`: `'month'`, `'quarter'`, `'year'` or `'all'`. |
 | `cards.add(path, lines)` | write | Adds card lines (`"Q :: A"`…) under a Flashcards heading in an existing note and tags it `#cards`; returns its card count. |
 | `on('card-answered', ({ card, rating, ms }) => …)` | read | Called after each answer while studying: the card's id, 1 Again … 4 Easy, and the time taken. |
+| `cards.onSchedule(fn)` | write | Lets the plugin decide when cards come back. After each answer `fn({ card, deck, rating, state, reps, lapses, due, next })` is called, where `due` is when Basalt would show the card again (epoch ms) and `next` gives that time for each answer; return a later time (a number or a `Date`) to use it instead, or nothing to keep Basalt's. Basalt waits at most 2 seconds; the first plugin to answer wins. |
 
 Paths are relative to the hive, like `Projects/Plan.md` (`.md` is added if there's no extension).

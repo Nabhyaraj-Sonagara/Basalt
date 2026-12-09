@@ -7,6 +7,7 @@
 //   {{text:Field}}       without formatting         {{hint:Field}}         hidden until clicked
 //   {{type:Field}}       type the answer            {{cloze:Field}}        cloze deletions
 //   {{tts en_US:Field}}  read aloud                 {{Tags}} {{Deck}} {{Subdeck}} {{Card}} {{Type}} {{CardFlag}}
+//   {{furigana:Field}}   readings over 漢字[かんじ]   {{kana:Field}} {{kanji:Field}}  only the reading / the base
 //
 // Isomorphic: the renderer turns each field's Markdown into HTML and then fills the template.
 import { escapeHtml } from './markdown';
@@ -293,8 +294,22 @@ function applyFilter(filter: string, v: string, field: string, ctx: CardTemplate
     const text = stripHtml(ctx.cloze && /\{\{c\d/.test(v) ? renderCloze(v, ctx.cloze, ctx.side).replace(/<span class="cloze">\[[^\]]*\]<\/span>/g, '…') : v);
     return `<span class="tts" data-lang="${escapeHtml(lang.replace('_', '-'))}" data-voices="${escapeHtml(voices)}" data-speed="${escapeHtml(speed)}" data-text="${escapeHtml(text)}"></span>`;
   }
-  // furigana, kana and kanji arrive with the scheduler work; unknown filters leave the value alone.
+  if (filter === 'furigana' || filter === 'kana' || filter === 'kanji') return ruby(v, filter);
+  // Unknown filters leave the value alone.
   return v;
+}
+
+/**
+ * Readings written as `base[reading]`: the base is the text right before the bracket, back to a
+ * space (which is dropped) or a tag. `[sound:…]` is left alone.
+ */
+export function ruby(v: string, mode: 'furigana' | 'kana' | 'kanji'): string {
+  return v.replace(/ ?([^ >[\]]+?)\[([^\]]+)\]/g, (all, base: string, reading: string) => {
+    if (reading.startsWith('sound:')) return all;
+    if (mode === 'kana') return reading;
+    if (mode === 'kanji') return base;
+    return `<ruby><rb>${base}</rb><rt>${reading}</rt></ruby>`;
+  });
 }
 
 function typeAnswer(field: string, opts: string[], ctx: CardTemplateContext): string {

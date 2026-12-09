@@ -3,7 +3,7 @@ import { existsSync, promises as fs } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { CONFIG_DIR, Hive, ReviewStore, backupReviewData, checkMedia, duplicatesOf, emptyCards, exportApkg, exportCsv, findDuplicates, findReplace, importAnkiFile, parseBasaltUri, safeRelPath, type CustomStudy, type FlagNumber, type HiveEvent, type ReviewRating, type StatsRange, type StudySession } from '@basalt/core';
+import { CONFIG_DIR, Hive, ReviewStore, backupReviewData, checkMedia, deckOf, duplicatesOf, emptyCards, exportApkg, exportCsv, findDuplicates, findReplace, importAnkiFile, parseBasaltUri, safeRelPath, type CustomStudy, type FlagNumber, type HiveEvent, type ReviewRating, type StatsRange, type StudySession } from '@basalt/core';
 import {
   PROVIDER_PRESETS,
   SemanticIndex,
@@ -608,10 +608,10 @@ function registerIpc() {
 
   handle('review:decks', () => requireReview().decks());
   handle('review:next', (deck, skip) => requireReview().next(String(deck ?? ''), undefined, Array.isArray(skip) ? skip.map(String) : []));
-  handle('review:answer', (id, rating, ms) => {
+  handle('review:answer', (id, rating, ms, due) => {
     const r = Number(rating);
     if (![1, 2, 3, 4].includes(r)) throw new Error('Rating must be 1 to 4.');
-    return requireReview().answer(String(id), r as ReviewRating, typeof ms === 'number' ? ms : undefined);
+    return requireReview().answer(String(id), r as ReviewRating, typeof ms === 'number' ? ms : undefined, undefined, typeof due === 'number' ? due : undefined);
   });
   handle('review:undo', () => requireReview().undo());
   handle('review:noteCards', (id) => requireReview().noteCards(String(id)));
@@ -641,10 +641,26 @@ function registerIpc() {
   handle('review:deleteSession', (id) => requireReview().deleteSession(String(id)));
   handle('review:rebuildSession', (id) => requireReview().rebuildSession(String(id)));
   handle('review:sessionNext', (id, skip) => requireReview().sessionNext(String(id), undefined, Array.isArray(skip) ? skip.map(String) : []));
-  handle('review:sessionAnswer', (id, card, rating, ms) => {
+  handle('review:sessionAnswer', (id, card, rating, ms, due) => {
     const r = Number(rating);
     if (![1, 2, 3, 4].includes(r)) throw new Error('Rating must be 1 to 4.');
-    return requireReview().sessionAnswer(String(id), String(card), r as ReviewRating, typeof ms === 'number' ? ms : undefined);
+    return requireReview().sessionAnswer(String(id), String(card), r as ReviewRating, typeof ms === 'number' ? ms : undefined, undefined, typeof due === 'number' ? due : undefined);
+  });
+  handle('review:optimize', (preset) =>
+    // Yields between iterations so the window stays responsive while it works.
+    requireReview().optimize(String(preset), () => new Promise<void>((r) => setImmediate(r))),
+  );
+  handle('review:noteDeck', (path) => {
+    const store = requireReview();
+    const p = String(path);
+    const cards = store.cards().filter((c) => c.notePath === p);
+    return { deck: cards[0]?.deck ?? deckOf(p, store.hive.notes.get(p)?.frontmatter ?? {}), cards: cards.length };
+  });
+  handle('review:evaluate', (preset) => requireReview().evaluatePreset(String(preset)));
+  handle('review:simulate', (deck, o) => {
+    const x = (o ?? {}) as Record<string, unknown>;
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+    return requireReview().simulate(String(deck ?? ''), { days: num(x.days), newPerDay: num(x.newPerDay), reviewsPerDay: num(x.reviewsPerDay), retention: num(x.retention) });
   });
   handle('review:customStudy', (c) => requireReview().customStudy(c as CustomStudy));
   handle('review:addCards', (path, lines) => {
@@ -683,8 +699,9 @@ function registerIpc() {
       title: 'Import flashcards',
       properties: ['openFile'],
       filters: [
-        { name: 'Anki decks and text files', extensions: ['apkg', 'colpkg', 'csv', 'tsv', 'txt'] },
+        { name: 'Flashcard decks and text files', extensions: ['apkg', 'colpkg', 'cards', 'xml', 'csv', 'tsv', 'txt'] },
         { name: 'Anki decks', extensions: ['apkg', 'colpkg'] },
+        { name: 'Mnemosyne files', extensions: ['cards', 'xml'] },
         { name: 'Text files', extensions: ['csv', 'tsv', 'txt'] },
       ],
     });
@@ -709,6 +726,15 @@ function registerIpc() {
     importPicks.delete(String(token));
     broadcast('review:change', null);
     return summary;
+  });
+  handle('app:savePdf', async function (name): Promise<string | null> {
+    const win = BrowserWindow.fromWebContents(this.sender)!;
+    const base = (String(name ?? '').replace(/[\\/:*?"<>|]/g, '-').trim() || 'Basalt').slice(0, 80);
+    const res = await dialog.showSaveDialog(win, { title: 'Save PDF', defaultPath: `${base}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    if (res.canceled || !res.filePath) return null;
+    const data = await this.sender.printToPDF({ printBackground: true, pageSize: 'A4' });
+    await fs.writeFile(res.filePath, data);
+    return res.filePath;
   });
   handle('review:exportCards', async function (raw): Promise<CardsExportResult | null> {
     const o = (raw ?? {}) as Partial<CardsExportRequest>;

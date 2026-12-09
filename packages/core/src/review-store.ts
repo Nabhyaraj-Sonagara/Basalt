@@ -13,7 +13,7 @@ import { setFrontmatter } from './properties';
 import {
   DEFAULT_REVIEW_SETTINGS,
   addDays,
-  applyEvent,
+  applyTracked,
   customStudySearch,
   dayStart,
   deckTree,
@@ -29,6 +29,7 @@ import {
   type CardRow,
   type CardState,
   type CustomStudy,
+  type DayLoad,
   type DeckNode,
   type FlagNumber,
   type HistoryItem,
@@ -43,6 +44,7 @@ import {
   type StudyStep,
 } from './review';
 import { reviewStats, type ReviewStats, type StatsRange } from './review-stats';
+import { evaluateFsrs, optimizeFsrs, reviewSequences, simulateFsrs, simulatorHabits, type FsrsMetrics, type OptimizeResult, type SimResult, type SimulateInput } from './fsrs-tools';
 import { matchesQuery, parseQuery, type SearchDoc } from './search';
 
 export const REVIEW_LOG_DIR = 'review/log';
@@ -65,6 +67,8 @@ export class ReviewStore extends EventEmitter {
   private undone = new Set<string>();
   states = new Map<string, CardState>();
   reviews: ReviewEntry[] = [];
+  /** Review cards due per study day, for the load balancer. */
+  dayLoad: DayLoad = new Map();
   private seq = 0;
   /** Actions this session can undo, newest last. One answer can log several events. */
   private undoStack: ReviewEvent[][] = [];
@@ -131,6 +135,7 @@ export class ReviewStore extends EventEmitter {
     const r = replay(this.events, this.settings, (id) => decks.get(id));
     this.states = r.states;
     this.reviews = r.reviews;
+    this.dayLoad = r.load;
     this.undone = new Set(this.events.filter((e) => e.k === 'undo').map((e) => (e as { of: string }).of));
   }
 
@@ -184,7 +189,7 @@ export class ReviewStore extends EventEmitter {
     return {
       card,
       state: s ? stateName(s.fsrs.state) : 'new',
-      next: previewAnswers(s, now, p),
+      next: previewAnswers(s, now, p, { id: card.id, hour: this.settings.dayStartHour, load: this.dayLoad }),
       reps: s?.fsrs.reps ?? 0,
       lapses: s?.fsrs.lapses ?? 0,
       retrievability: retrievability(s, now, p),
@@ -194,6 +199,7 @@ export class ReviewStore extends EventEmitter {
       showTimer: p.showTimer,
       autoplay: p.autoplay,
       replayQuestion: p.replayQuestion,
+      autoAdvance: { question: p.autoAdvanceQuestionSecs ?? 0, answer: p.autoAdvanceAnswerSecs ?? 0, action: p.autoAdvanceAction ?? 'bury' },
       face: this.face(card),
     };
   }
@@ -216,12 +222,20 @@ export class ReviewStore extends EventEmitter {
    * Records an answer. A card answered for the first time gets its block id written into the
    * note. Siblings are buried and leeches handled as the deck's preset says.
    */
-  async answer(id: string, rating: ReviewRating, ms?: number, now = this.clock()): Promise<string> {
+  async answer(id: string, rating: ReviewRating, ms?: number, now = this.clock(), due?: number): Promise<string> {
     const stable = await this.ensureStable(id);
     const card = this.card(stable);
     const p = presetFor(this.settings, card?.deck ?? '');
     const cap = Math.max(1, p.maxAnswerSecs) * 1000;
-    const bodies: EventBody[] = [{ k: 'review', card: stable, r: rating, ...(ms ? { ms: Math.round(Math.min(ms, cap)) } : {}) }];
+    const bodies: EventBody[] = [
+      {
+        k: 'review',
+        card: stable,
+        r: rating,
+        ...(ms ? { ms: Math.round(Math.min(ms, cap)) } : {}),
+        ...(due != null && Number.isFinite(due) && due > now ? { due: Math.round(due) } : {}),
+      },
+    ];
     if (card && (p.buryNew || p.buryReview || p.buryInterday)) {
       const end = nextDayStart(now, this.settings.dayStartHour);
       for (const sib of this.cards()) {
@@ -517,6 +531,92 @@ export class ReviewStore extends EventEmitter {
     });
   }
 
+  // ---------- FSRS parameters ----------
+
+  /** Ids of cards whose deck uses the preset. */
+  private presetCards(presetId: string): Set<string> {
+    const settings = this.settings;
+    return new Set(this.cards().filter((c) => presetFor(settings, c.deck).id === presetId).map((c) => c.id));
+  }
+
+  private presetById(presetId: string) {
+    const settings = this.settings;
+    if (presetId === 'default') return presetFor({ ...settings, deckPresets: {} }, '');
+    const p = settings.presets.find((x) => x.id === presetId);
+    if (!p) throw new Error('That preset no longer exists.');
+    return presetFor({ ...settings, deckPresets: { __: p.id } }, '__');
+  }
+
+  /** How well a preset's parameters predict its decks' reviews. */
+  evaluatePreset(presetId: string): FsrsMetrics {
+    const p = this.presetById(presetId);
+    const seqs = reviewSequences(this.reviews, this.settings.dayStartHour, { from: p.optimizeFrom || undefined, cards: this.presetCards(presetId) });
+    return evaluateFsrs(seqs, p.weights?.length ? p.weights : undefined);
+  }
+
+  /**
+   * Fits FSRS parameters to the reviews of the decks that use a preset (or every preset) and saves
+   * them when they predict better. The log is replayed with the new parameters.
+   */
+  async optimize(presetId: string | 'all', tick?: (done: number) => Promise<void> | void): Promise<{ preset: string; name: string; result?: OptimizeResult; error?: string }[]> {
+    const ids = presetId === 'all' ? ['default', ...this.settings.presets.map((p) => p.id)] : [presetId];
+    const out: { preset: string; name: string; result?: OptimizeResult; error?: string }[] = [];
+    for (const [k, id] of ids.entries()) {
+      const p = this.presetById(id);
+      const seqs = reviewSequences(this.reviews, this.settings.dayStartHour, { from: p.optimizeFrom || undefined, cards: this.presetCards(id) });
+      try {
+        const result = await optimizeFsrs(seqs, { current: p.weights, tick: (d) => tick?.((k + d) / ids.length) });
+        out.push({ preset: id, name: p.name, result });
+      } catch (e) {
+        out.push({ preset: id, name: p.name, error: (e as Error).message });
+      }
+    }
+    const changed = out.filter((o) => o.result?.changed);
+    if (changed.length) {
+      const settings = this.settings;
+      const fitted = new Map(changed.map((o) => [o.preset, o.result!.weights]));
+      await this.hive.saveSettings({
+        review: {
+          ...settings,
+          ...(fitted.has('default') ? { weights: fitted.get('default')! } : {}),
+          presets: settings.presets.map((p) => (fitted.has(p.id) ? { ...p, weights: fitted.get(p.id)! } : p)),
+        },
+      });
+      this.replayAll();
+      this.emit('change');
+    }
+    return out;
+  }
+
+  /** Simulates the next days of study for a deck, with the preset's options or the ones given. */
+  simulate(deck: string, overrides: Partial<Pick<SimulateInput, 'days' | 'newPerDay' | 'reviewsPerDay' | 'retention'>> = {}, now = this.clock()): SimResult {
+    const settings = this.settings;
+    const p = presetFor(settings, deck);
+    const cards = this.cards().filter((c) => !deck || c.deck === deck || c.deck.startsWith(`${deck}/`));
+    const existing: SimulateInput['existing'] = [];
+    let fresh = 0;
+    for (const c of cards) {
+      const s = this.states.get(c.id);
+      if (s?.suspended) continue;
+      if (!s || s.fsrs.state === 0) fresh++;
+      else if (s.fsrs.last_review) existing.push({ s: s.fsrs.stability, d: s.fsrs.difficulty, last: s.fsrs.last_review.getTime(), due: s.fsrs.due.getTime() });
+    }
+    const ids = new Set(cards.map((c) => c.id));
+    return simulateFsrs({
+      weights: p.weights,
+      retention: overrides.retention ?? p.retention,
+      maxInterval: p.maxInterval,
+      days: Math.max(1, Math.min(3650, overrides.days ?? 365)),
+      newPerDay: overrides.newPerDay ?? p.newPerDay,
+      reviewsPerDay: overrides.reviewsPerDay ?? p.reviewsPerDay,
+      newCards: fresh,
+      existing,
+      now,
+      dayStartHour: settings.dayStartHour,
+      ...simulatorHabits(this.reviews.filter((r) => ids.has(r.card))),
+    });
+  }
+
   // ---------- study sessions ----------
 
   sessions(): StudySession[] {
@@ -633,7 +733,7 @@ export class ReviewStore extends EventEmitter {
   }
 
   /** Answers a card in a session: logged as usual, or only remembered in preview mode. */
-  async sessionAnswer(id: string, cardId: string, rating: ReviewRating, ms?: number, now = this.clock()): Promise<string> {
+  async sessionAnswer(id: string, cardId: string, rating: ReviewRating, ms?: number, now = this.clock(), due?: number): Promise<string> {
     const s = this.sessions().find((x) => x.id === id);
     if (!this.runs.has(id)) this.rebuildSession(id, now);
     const run = this.runs.get(id)!;
@@ -644,7 +744,7 @@ export class ReviewStore extends EventEmitter {
       this.emit('change');
       return cardId;
     }
-    const stable = await this.answer(cardId, rating, ms, now);
+    const stable = await this.answer(cardId, rating, ms, now, due);
     run.seen.add(stable);
     return stable;
   }
@@ -691,7 +791,7 @@ export class ReviewStore extends EventEmitter {
       for (const ev of events) {
         let s = this.states.get(ev.card);
         if (!s) this.states.set(ev.card, (s = newCardState(ev.t)));
-        const entry = applyEvent(presetFor(settings, this.card(ev.card)?.deck ?? ''), s, ev, settings.dayStartHour);
+        const entry = applyTracked(presetFor(settings, this.card(ev.card)?.deck ?? ''), s, ev, settings.dayStartHour, this.dayLoad);
         if (entry) this.reviews.push(entry);
       }
     }

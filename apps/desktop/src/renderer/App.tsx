@@ -9,6 +9,7 @@ import { PromptDialog, RecoveryDialog } from './components/Dialogs';
 import { IllustrateDialog } from './components/IllustrateDialog';
 import { GenerateCardsDialog } from './components/GenerateCardsDialog';
 import { CardsTransferDialog } from './components/CardsTransferDialog';
+import { AddCardDialog } from './components/AddCardDialog';
 import { OcclusionDialog } from './components/OcclusionDialog';
 import { HoverLayer } from './components/HoverLayer';
 import { Toasts } from './components/Toasts';
@@ -200,6 +201,7 @@ export function App() {
       <IllustrateDialog />
       <GenerateCardsDialog />
       <CardsTransferDialog />
+      <AddCardDialog />
       <OcclusionDialog />
       <HoverLayer />
       <Toasts />

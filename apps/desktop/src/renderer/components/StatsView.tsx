@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { EmptyState, Select } from '@basalt/ui';
+import { Button, EmptyState, Select } from '@basalt/ui';
 import { formatInterval, type Bucket, type DeckNode, type ReviewStats, type StatsRange } from '@basalt/core/browser';
 import { api, errorToast } from '../lib/actions';
+import { toast } from '../lib/store';
 import { LabeledToggle } from './LabeledToggle';
 
 // Series colours are chart tokens (app.css), validated for colour-vision deficiency in both themes.
@@ -11,8 +12,15 @@ const SERIES = {
   learn: { name: 'Learning', color: 'var(--chart-learn)' },
   relearn: { name: 'Relearning', color: 'var(--chart-relearn)' },
   new: { name: 'New', color: 'var(--chart-new)' },
+  reviews: { name: 'Reviews', color: 'var(--chart-young)' },
+  newCards: { name: 'New cards', color: 'var(--chart-new)' },
+  memorized: { name: 'Memorized', color: 'var(--chart-mature)' },
+  again: { name: 'Again', color: 'var(--chart-relearn)' },
+  hard: { name: 'Hard', color: 'var(--chart-learn)' },
+  good: { name: 'Good', color: 'var(--chart-mature)' },
+  easy: { name: 'Easy', color: 'var(--chart-young)' },
 } as const;
-type SeriesKey = keyof typeof SERIES;
+export type SeriesKey = keyof typeof SERIES;
 
 const RANGES: { value: StatsRange; label: string }[] = [
   { value: 'month', label: 'Last month' },
@@ -73,7 +81,7 @@ function TipBox({ tip }: { tip: Tip | null }) {
   );
 }
 
-function Legend({ keys }: { keys: SeriesKey[] }) {
+export function Legend({ keys }: { keys: SeriesKey[] }) {
   return (
     <div className="chart-legend">
       {keys.map((k) => (
@@ -86,7 +94,7 @@ function Legend({ keys }: { keys: SeriesKey[] }) {
   );
 }
 
-interface Column {
+export interface Column {
   label: string;
   /** Tooltip title. */
   title: string;
@@ -94,7 +102,7 @@ interface Column {
 }
 
 /** Columns from one baseline; stacked when there is more than one series. */
-function ColumnChart({ columns, series, height = 180, unit = 'cards', label }: { columns: Column[]; series: SeriesKey[]; height?: number; unit?: string; label: string }) {
+export function ColumnChart({ columns, series, height = 180, unit = 'cards', label }: { columns: Column[]; series: SeriesKey[]; height?: number; unit?: string; label: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<Tip | null>(null);
   const [hover, setHover] = useState(-1);
@@ -173,7 +181,7 @@ function ColumnChart({ columns, series, height = 180, unit = 'cards', label }: {
   );
 }
 
-function DataTable({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
+export function DataTable({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   return (
     <div className="chart-table-wrap">
       <table className="props-table chart-table">
@@ -202,7 +210,7 @@ function DataTable({ head, rows }: { head: string[]; rows: (string | number)[][]
   );
 }
 
-function Panel({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
+export function Panel({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
   return (
     <section className="stats-panel" aria-label={title}>
       <h2>{title}</h2>
@@ -274,6 +282,26 @@ export function StatsView() {
   const [search, setSearch] = useState('');
   const [range, setRange] = useState<StatsRange>('month');
   const [table, setTable] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const savePdf = async () => {
+    // Print styles show only this view (and the elements around it) while these classes are on.
+    const target = rootRef.current;
+    const path: Element[] = [];
+    for (let el = target?.parentElement; el && el !== document.body; el = el.parentElement) path.push(el);
+    target?.classList.add('print-target');
+    path.forEach((el) => el.classList.add('print-path'));
+    document.documentElement.classList.add('print-stats');
+    try {
+      const path = await api().app.savePdf(`Statistics ${new Date().toISOString().slice(0, 10)}`);
+      if (path) toast({ tone: 'success', title: 'Saved the statistics as a PDF', body: path }, 4000);
+    } catch (e) {
+      errorToast("Couldn't save the PDF", e);
+    } finally {
+      document.documentElement.classList.remove('print-stats');
+      target?.classList.remove('print-target');
+      path.forEach((el) => el.classList.remove('print-path'));
+    }
+  };
   const [stats, setStats] = useState<ReviewStats | null>(null);
   const [decks, setDecks] = useState<DeckNode[]>([]);
   const [version, setVersion] = useState(0);
@@ -332,7 +360,7 @@ export function StatsView() {
   const active = counts.reduce((a, c) => a + c.n, 0);
 
   return (
-    <div className="review stats">
+    <div className="review stats" ref={rootRef}>
       <div className="review-inner stats-inner">
         <header className="review-head">
           <h1>Statistics</h1>
@@ -352,6 +380,9 @@ export function StatsView() {
             ) : null}
             <Select aria-label="Period" value={range} onChange={(e) => setRange(e.target.value as StatsRange)} options={RANGES} />
             <LabeledToggle label="Show as tables" checked={table} onChange={setTable} />
+            <Button size="sm" variant="quiet" onClick={() => void savePdf()}>
+              Save PDF
+            </Button>
           </div>
         </header>
         {!total && deck === SEARCH && search.trim() ? (
@@ -453,6 +484,56 @@ export function StatsView() {
                 {table ? <DataTable head={['Stability', 'Cards']} rows={stats.stability.map((b) => [bucketLabel(b, ' days'), b.count])} /> : <ColumnChart label="Stability" columns={hist(stats.stability, 'd')} series={['young']} height={150} />}
               </Panel>
             </div>
+
+            <div className="stats-grid">
+              <Panel title="Answer buttons" note="How often you pressed each button in this period.">
+                {table ? (
+                  <DataTable
+                    head={['Cards', 'Again', 'Hard', 'Good', 'Easy']}
+                    rows={[
+                      ['Learning', ...stats.buttons.learn],
+                      ['Young', ...stats.buttons.young],
+                      ['Mature', ...stats.buttons.mature],
+                    ]}
+                  />
+                ) : (
+                  <>
+                    <Legend keys={['again', 'hard', 'good', 'easy']} />
+                    <ColumnChart
+                      label="Answer buttons"
+                      unit="answers"
+                      height={150}
+                      series={['again', 'hard', 'good', 'easy']}
+                      columns={[
+                        { label: 'Learning', title: 'Learning cards', values: stats.buttons.learn },
+                        { label: 'Young', title: 'Young cards', values: stats.buttons.young },
+                        { label: 'Mature', title: 'Mature cards', values: stats.buttons.mature },
+                      ]}
+                    />
+                  </>
+                )}
+              </Panel>
+              <Panel title="By hour" note="Answers in this period by the hour you gave them.">
+                {table ? (
+                  <DataTable head={['Hour', 'Answers', 'Passed']} rows={stats.hours.map((h, i) => [`${String(i).padStart(2, '0')}:00`, h.total, pass(h)])} />
+                ) : (
+                  <ColumnChart
+                    label="Answers by hour"
+                    unit="answers"
+                    height={150}
+                    series={['reviews']}
+                    columns={stats.hours.map((h, i) => ({ label: String(i), title: `${String(i).padStart(2, '0')}:00–${String(i + 1).padStart(2, '0')}:00 · ${pass(h)} passed`, values: [h.total] }))}
+                  />
+                )}
+              </Panel>
+            </div>
+
+            <Panel title="True retention" note="Review answers that weren't Again, over fixed periods.">
+              <DataTable
+                head={['Period', 'Young passed', 'Young reviews', 'Mature passed', 'Mature reviews']}
+                rows={stats.trueRetention.map((p) => [p.label, pass(p.young), p.young.total, pass(p.mature), p.mature.total])}
+              />
+            </Panel>
 
             <Panel title="Retention" note="Review answers in this period that weren't Again.">
               <DataTable

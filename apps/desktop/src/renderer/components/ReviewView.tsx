@@ -3,7 +3,7 @@ import { Button, EmptyState, Kbd } from '@basalt/ui';
 import { FLAGS, formatInterval, type DeckNode, type FlagNumber, type ReviewRating, type StudySession, type StudyStep } from '@basalt/core/browser';
 import { api, createNote, errorToast, openCards, openLink, openPath, openStats, showCardInfo } from '../lib/actions';
 import { formatHotkey } from '../lib/commands';
-import { cardAnswered } from '../lib/plugins';
+import { cardAnswered, scheduleWithPlugins } from '../lib/plugins';
 import { getState, setState, toast, useStore } from '../lib/store';
 import { CustomStudyDialog, DeckOptionsDialog, SessionDialog } from './ReviewDialogs';
 import { StudyFace, stopSounds } from './StudyFace';
@@ -111,6 +111,8 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [replay, setReplay] = useState(0);
+  /** Auto advance is on for this study run. */
+  const [auto, setAuto] = useState(false);
   const shownAt = useRef(Date.now());
   const [shownSince, setShownSince] = useState(Date.now());
   const studying = source !== null;
@@ -178,7 +180,19 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
     setBusy(true);
     try {
       const ms = Date.now() - shownAt.current;
-      const stable = 'session' in source ? await api().review.sessionAnswer(source.session.id, card.card.id, r, ms) : await api().review.answer(card.card.id, r, ms);
+      // A plugin may move the card; the time it picks is logged with the answer.
+      const due = await scheduleWithPlugins({
+        card: card.card.id,
+        deck: card.card.deck,
+        rating: r,
+        state: card.state,
+        reps: card.reps,
+        lapses: card.lapses,
+        due: card.next[r],
+        next: card.next,
+      });
+      const stable =
+        'session' in source ? await api().review.sessionAnswer(source.session.id, card.card.id, r, ms, due) : await api().review.answer(card.card.id, r, ms, due);
       cardAnswered(stable, r, ms);
       setDone((n) => n + 1);
       await loadNext(source);
@@ -222,6 +236,30 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
 
   const openSource = () => card && openPath(card.card.notePath, { newTab: true, line: card.card.line });
 
+  const toggleAuto = () => {
+    if (!auto && card && !card.autoAdvance.question && !card.autoAdvance.answer) {
+      toast({ tone: 'neutral', title: 'Auto advance has no times set', body: 'Set them in the deck options, under Auto advance.' }, 3500);
+      return;
+    }
+    setAuto((a) => !a);
+  };
+
+  // Auto advance: show the answer, then act, after the preset's times. Paused while a dialog is open.
+  const latest = useRef({ answer, act });
+  latest.current = { answer, act };
+  useEffect(() => {
+    if (!auto || !card || dialog || busy || !isActive) return;
+    const { question, answer: onAnswer, action } = card.autoAdvance;
+    const secs = revealed ? onAnswer : question;
+    if (!secs) return;
+    const t = setTimeout(() => {
+      if (!revealed) setRevealed(true);
+      else if (action === 'bury') void latest.current.act('bury');
+      else void latest.current.answer(action === 'again' ? 1 : action === 'hard' ? 2 : 3);
+    }, secs * 1000);
+    return () => clearTimeout(t);
+  }, [auto, card, revealed, dialog, busy, isActive]);
+
   // Keyboard: Space shows the answer (or answers Good), 1–4 answer, U undoes, - buries, @ suspends (= and ! for the
   // whole note), E opens the note, * marks, I shows card info, R replays sounds, Mod+1–6 flags.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -260,6 +298,7 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
     else if (e.key === '*') void mark();
     else if ((e.key === 'i' || e.key === 'I') && card) showCardInfo(card.card.id);
     else if (e.key === 'e' || e.key === 'E') openSource();
+    else if (e.key === 'A' && e.shiftKey) toggleAuto();
   };
   useEffect(() => {
     if (!isActive) return;
@@ -346,6 +385,9 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
               </Button>
               <Button size="sm" variant="quiet" icon="comb" onClick={() => openStats()}>
                 Statistics
+              </Button>
+              <Button size="sm" variant="quiet" icon="new-note" onClick={() => setState({ addCard: {} })}>
+                Add card
               </Button>
               <Button size="sm" variant="quiet" icon="new-note" onClick={() => setState({ cardsTransfer: { mode: 'import' } })}>
                 Import
@@ -449,6 +491,7 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
   const back = () => {
     setSource(null);
     setStep(null);
+    setAuto(false);
     loadDecks();
   };
   const title = 'session' in source ? source.session.name : source.deck ? source.deck.replace(/\//g, ' / ') : 'All decks';
@@ -462,6 +505,9 @@ export function ReviewView({ isActive }: { isActive: boolean }) {
           </Button>
           <span className="study-deck">{title}</span>
           <Counts c={counts} active={active} />
+          <Button size="sm" variant={auto ? 'secondary' : 'quiet'} aria-pressed={auto} onClick={toggleAuto} title="Auto advance (Shift+A)">
+            {auto ? 'Auto advance on' : 'Auto advance'}
+          </Button>
           <Button size="sm" variant="quiet" disabled={!step?.canUndo} onClick={() => void undo()}>
             Undo <Kbd>U</Kbd>
           </Button>
