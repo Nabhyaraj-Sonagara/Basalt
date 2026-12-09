@@ -1,4 +1,5 @@
 import { LabeledToggle } from './LabeledToggle';
+import { CardInfoPanel } from './CardInfo';
 import { useEffect, useState } from 'react';
 import { Button, EmptyState, Icon, Toggle, type IconName } from '@basalt/ui';
 import { splitFrontmatter, inferType, type Backlink, type UnlinkedMention } from '@basalt/core/browser';
@@ -274,6 +275,7 @@ export const PANELS: { id: RightView; icon: IconName; label: string }[] = [
   { id: 'comb', icon: 'comb', label: 'Comb' },
   { id: 'related', icon: 'wikilink', label: 'Related' },
   { id: 'assistant', icon: 'highlight', label: 'Assistant' },
+  { id: 'card', icon: 'info', label: 'Card info' },
   { id: 'plugins', icon: 'command', label: 'Plugins' },
 ];
 
@@ -286,6 +288,7 @@ export function RightPanel() {
   const panels = PANELS.filter((p) => (!hidden.includes(p.id) || p.id === view) && (p.id !== 'plugins' || hasPluginPanels || view === 'plugins'));
   const body = () => {
     if (view === 'plugins') return <PluginPanels />;
+    if (view === 'card') return <CardInfoPanel />;
     if (view === 'assistant') return <Assistant notePath={isNote ? path : null} />;
     if (view === 'comb') return <LocalComb path={path} />;
     if (!path || !isNote) return <EmptyState compact icon="note" title="No note open">Open a note to see this.</EmptyState>;

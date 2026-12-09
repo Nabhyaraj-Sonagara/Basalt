@@ -6,44 +6,70 @@
 import { EventEmitter } from 'node:events';
 import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
-import { isCardNote, newCardBlockId, parseCards, writeBlockId, type CardRecord } from './cards';
+import { appendCards, hashText, isCardNote, newCardBlockId, normalizeDeck, parseCards, writeBlockId, type CardRecord } from './cards';
 import { CONFIG_DIR, type Hive, type HiveEvent } from './hive';
+import { setFrontmatter } from './properties';
 import {
   DEFAULT_REVIEW_SETTINGS,
+  addDays,
   applyEvent,
-  deckCounts,
+  customStudySearch,
+  dayStart,
   deckTree,
-  nextCard,
+  newCardState,
+  nextDayStart,
+  nextStudy,
+  presetFor,
   previewAnswers,
   replay,
   retrievability,
-  scheduler,
   stateName,
-  newCardState,
+  type CardInfo,
+  type CardRow,
   type CardState,
-  type DeckCounts,
+  type CustomStudy,
   type DeckNode,
+  type FlagNumber,
+  type HistoryItem,
+  type QueueInput,
   type ReviewEntry,
   type ReviewEvent,
   type ReviewRating,
   type ReviewSettings,
+  type SessionOrder,
   type StudyCard,
+  type StudySession,
   type StudyStep,
 } from './review';
+import { reviewStats, type ReviewStats, type StatsRange } from './review-stats';
+import { matchesQuery, parseQuery, type SearchDoc } from './search';
 
 export const REVIEW_LOG_DIR = 'review/log';
 
 const safeDevice = (id: string) => id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'device';
 
+type EventBody = Record<string, unknown> & { k: ReviewEvent['k']; card: string };
+
+/** Live state of a study session (only in memory). */
+interface SessionRun {
+  cards: string[];
+  seen: Set<string>;
+  /** Preview mode: when each card comes back (or Infinity when done). */
+  preview: Map<string, number>;
+}
+
 export class ReviewStore extends EventEmitter {
   private byNote = new Map<string, CardRecord[]>();
   private events: ReviewEvent[] = [];
-  private eventIds = new Set<string>();
+  private undone = new Set<string>();
   states = new Map<string, CardState>();
   reviews: ReviewEntry[] = [];
   private seq = 0;
-  /** Events this session can undo, newest last. */
-  private undoStack: ReviewEvent[] = [];
+  /** Actions this session can undo, newest last. One answer can log several events. */
+  private undoStack: ReviewEvent[][] = [];
+  private runs = new Map<string, SessionRun>();
+  /** Provisional card id → the stable id it was given at first review. */
+  private aliases = new Map<string, string>();
   private readonly device: string;
   private onChange = (e: HiveEvent) => this.handleChange(e);
 
@@ -92,23 +118,30 @@ export class ReviewStore extends EventEmitter {
       }
     }
     this.events = events;
-    this.eventIds = new Set(events.map((e) => e.id));
     this.replayAll();
     this.emit('change');
   }
 
   /** Replays the whole log with the current settings. */
   replayAll(): void {
-    const r = replay(this.events, this.settings);
+    const decks = new Map(this.cards().map((c) => [c.id, c.deck]));
+    const r = replay(this.events, this.settings, (id) => decks.get(id));
     this.states = r.states;
     this.reviews = r.reviews;
+    this.undone = new Set(this.events.filter((e) => e.k === 'undo').map((e) => (e as { of: string }).of));
   }
 
   cards(): CardRecord[] {
     return [...this.byNote.values()].flat();
   }
 
+  /** The card's current id: provisional ids given a block id since keep working. */
+  resolveId(id: string): string {
+    return this.aliases.get(id) ?? id;
+  }
+
   card(id: string): CardRecord | undefined {
+    id = this.resolveId(id);
     for (const list of this.byNote.values()) {
       const c = list.find((x) => x.id === id);
       if (c) return c;
@@ -116,99 +149,541 @@ export class ReviewStore extends EventEmitter {
     return undefined;
   }
 
-  private input(now = this.clock()) {
-    return { cards: this.cards(), states: this.states, reviews: this.reviews, settings: this.settings, now };
+  private input(now = this.clock(), cards = this.cards()): QueueInput {
+    return { cards, states: this.states, reviews: this.reviews, settings: this.settings, now, added: (c) => this.added(c) };
+  }
+
+  /** When a card's note was created: its `created` property, else when it last changed. */
+  added(card: CardRecord): number {
+    const note = this.hive.notes.get(card.notePath);
+    const fm = note?.frontmatter.created ?? note?.frontmatter.date;
+    const t = fm instanceof Date ? fm.getTime() : typeof fm === 'string' || typeof fm === 'number' ? new Date(fm).getTime() : NaN;
+    return Number.isFinite(t) ? t : (note?.mtime ?? 0);
+  }
+
+  marked(card: CardRecord): boolean {
+    return !!this.hive.notes.get(card.notePath)?.tags.some((t) => t.toLowerCase() === 'marked');
   }
 
   decks(now = this.clock()): DeckNode[] {
     return deckTree(this.input(now));
   }
 
-  counts(deck: string, now = this.clock()): DeckCounts {
-    return deckCounts(this.input(now), deck);
+  counts(deck: string, now = this.clock()) {
+    return nextStudy(this.input(now), deck).counts;
   }
 
   study(id: string, now = this.clock()): StudyCard | null {
     const card = this.card(id);
     if (!card) return null;
-    const s = this.states.get(id);
+    const s = this.states.get(card.id);
+    const p = presetFor(this.settings, card.deck);
     return {
       card,
       state: s ? stateName(s.fsrs.state) : 'new',
-      next: previewAnswers(s, now, this.settings),
+      next: previewAnswers(s, now, p),
       reps: s?.fsrs.reps ?? 0,
       lapses: s?.fsrs.lapses ?? 0,
-      retrievability: retrievability(s, now, this.settings),
+      retrievability: retrievability(s, now, p),
+      flag: s?.flag ?? 0,
+      marked: this.marked(card),
+      maxAnswerSecs: p.maxAnswerSecs,
+      showTimer: p.showTimer,
     };
   }
 
   /** The next card to study in `deck` (`''` for all decks), with the remaining counts. */
   next(deck: string, now = this.clock(), skip: string[] = []): StudyStep {
-    const input = this.input(now);
-    const card = nextCard(input, deck, new Set(skip));
-    return { card: card ? this.study(card.id, now) : null, counts: deckCounts(input, deck), canUndo: this.canUndo };
+    const { card, counts } = nextStudy(this.input(now), deck, new Set(skip));
+    return { card: card ? this.study(card.id, now) : null, counts, canUndo: this.canUndo };
   }
 
-  /** Records an answer. A card answered for the first time gets its block id written into the note. */
+  /**
+   * Records an answer. A card answered for the first time gets its block id written into the
+   * note. Siblings are buried and leeches handled as the deck's preset says.
+   */
   async answer(id: string, rating: ReviewRating, ms?: number, now = this.clock()): Promise<string> {
     const stable = await this.ensureStable(id);
-    await this.record({ k: 'review', card: stable, r: rating, ...(ms ? { ms: Math.round(Math.min(ms, 3600000)) } : {}) }, now, true);
+    const card = this.card(stable);
+    const p = presetFor(this.settings, card?.deck ?? '');
+    const cap = Math.max(1, p.maxAnswerSecs) * 1000;
+    const bodies: EventBody[] = [{ k: 'review', card: stable, r: rating, ...(ms ? { ms: Math.round(Math.min(ms, cap)) } : {}) }];
+    if (card && (p.buryNew || p.buryReview || p.buryInterday)) {
+      const end = nextDayStart(now, this.settings.dayStartHour);
+      for (const sib of this.cards()) {
+        if (sib.key !== card.key || sib.id === card.id) continue;
+        const s = this.states.get(sib.id);
+        const st = s ? stateName(s.fsrs.state) : 'new';
+        if (s?.suspended || (s?.buriedUntil ?? 0) > now) continue;
+        const dueToday = !!s && s.fsrs.due.getTime() < end;
+        const interday = st === 'learning' || st === 'relearning' ? dueToday && (s!.fsrs.due.getTime() - (s!.fsrs.last_review?.getTime() ?? 0)) >= 86400000 : false;
+        if ((st === 'new' && p.buryNew) || (st === 'review' && dueToday && p.buryReview) || (interday && p.buryInterday)) {
+          bodies.push({ k: 'bury', card: sib.id });
+        }
+      }
+    }
+    const [review] = await this.recordMany(bodies, now, true);
+    const entry = this.reviews.findLast((r) => r.card === stable && r.t === review.t);
+    if (entry?.leech && card) {
+      await this.setTag([card.notePath], 'leech', true);
+      if (p.leechAction === 'suspend') {
+        // Part of the same undo step as the answer.
+        const [ev] = await this.recordMany([{ k: 'suspend', card: stable }], now, false);
+        this.undoStack.at(-1)?.push(ev);
+      }
+      this.emit('leech', stable);
+    }
     return stable;
   }
 
-  async bury(id: string, now = this.clock()): Promise<void> {
-    await this.record({ k: 'bury', card: await this.ensureStable(id) }, now, true);
+  async bury(id: string | string[], now = this.clock()): Promise<void> {
+    await this.recordMany(await this.bodies(id, (card) => ({ k: 'bury', card })), now, true);
   }
 
-  async suspend(id: string, now = this.clock()): Promise<void> {
-    await this.record({ k: 'suspend', card: await this.ensureStable(id) }, now, true);
+  async unbury(id: string | string[], now = this.clock()): Promise<void> {
+    await this.recordMany(this.ids(id).map((card) => ({ k: 'unbury', card })), now, true);
   }
 
-  async unsuspend(id: string, now = this.clock()): Promise<void> {
-    await this.record({ k: 'unsuspend', card: id }, now, false);
+  async suspend(id: string | string[], now = this.clock()): Promise<void> {
+    await this.recordMany(await this.bodies(id, (card) => ({ k: 'suspend', card })), now, true);
+  }
+
+  async unsuspend(id: string | string[], now = this.clock()): Promise<void> {
+    await this.recordMany(this.ids(id).map((card) => ({ k: 'unsuspend', card })), now, true);
+  }
+
+  async flag(id: string | string[], f: FlagNumber, now = this.clock()): Promise<void> {
+    await this.recordMany(await this.bodies(id, (card) => ({ k: 'flag', card, f })), now, true);
+  }
+
+  /**
+   * Set due date. `spec` is days from today: `0` (today), `3`, a range `1-7` (spread across it),
+   * with `!` at the end to also make that the card's interval.
+   */
+  async setDue(id: string | string[], spec: string, now = this.clock()): Promise<void> {
+    const m = /^\s*(\d+)(?:\s*-\s*(\d+))?\s*(!)?\s*$/.exec(spec);
+    if (!m) throw new Error('Enter days from today, like 0, 3, 1-7 or 7!');
+    const lo = Number(m[1]);
+    const hi = m[2] != null ? Math.max(lo, Number(m[2])) : lo;
+    const today = dayStart(now, this.settings.dayStartHour);
+    await this.recordMany(
+      await this.bodies(id, (card) => {
+        const days = lo + (hi > lo ? parseInt(hashText(`${card}:${now}`), 36) % (hi - lo + 1) : 0);
+        return { k: 'due', card, at: days === 0 ? now : addDays(today, days), ...(m[3] ? { ivl: days } : {}) };
+      }),
+      now,
+      true,
+    );
+  }
+
+  /** Reset cards to new. `counts` also clears their review and lapse counts. */
+  async forget(id: string | string[], counts = false, now = this.clock()): Promise<void> {
+    await this.recordMany(await this.bodies(id, (card) => ({ k: 'forget', card, ...(counts ? { counts: true } : {}) })), now, true);
+  }
+
+  /** New cards at positions start, start+step, … in the given order (lower is studied first). */
+  async reposition(ids: string[], start = 0, step = 1, now = this.clock()): Promise<void> {
+    let i = 0;
+    await this.recordMany(await this.bodies(ids, (card) => ({ k: 'reposition', card, pos: start + step * i++ })), now, true);
+  }
+
+  /**
+   * Adds card lines to a note under `## Flashcards`, tagging it `cards` if it isn't read for cards yet.
+   * Lines that aren't cards are refused. Resolves with the number of cards the note now has.
+   */
+  async addCards(path: string, lines: string[]): Promise<number> {
+    const clean = lines.map((l) => l.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+    if (!clean.length) throw new Error('No cards to add.');
+    for (const l of clean) {
+      if (!parseCards(l, path).length) throw new Error(`Not a card: “${l}”. Write “Question :: Answer”, “Term ::: Meaning” or a cloze like {{c1::word}}.`);
+    }
+    if (!this.hive.exists(path)) throw new Error(`No note at ${path}.`);
+    const note = this.hive.notes.get(path);
+    const text = await this.hive.read(path);
+    await this.hive.write(path, appendCards(text, clean, !!note && isCardNote(note, this.settings.scope)));
+    this.reparse(path);
+    this.emit('change');
+    return this.byNote.get(path)?.length ?? 0;
+  }
+
+  /** Toggles the `marked` tag on the cards' notes: on for all unless all are already marked. */
+  async mark(ids: string[]): Promise<boolean> {
+    const cards = ids.map((i) => this.card(i)).filter((c): c is CardRecord => !!c);
+    const on = !cards.every((c) => this.marked(c));
+    await this.setTag([...new Set(cards.map((c) => c.notePath))], 'marked', on);
+    return on;
+  }
+
+  /** Moves the cards' notes to `deck` (by their `deck:` property). Every card in those notes moves. */
+  async changeDeck(ids: string[], deck: string): Promise<number> {
+    const notes = new Set(ids.map((i) => this.card(i)?.notePath).filter((p): p is string => !!p));
+    for (const path of notes) await this.hive.setProperties(path, { deck: normalizeDeck(deck).replace(/\//g, '::') });
+    return notes.size;
+  }
+
+  /** Adds or removes a tag on notes, in their properties (and removes inline `#tag` too). */
+  async setTag(paths: string[], tag: string, on: boolean): Promise<void> {
+    for (const path of paths) {
+      const note = this.hive.notes.get(path);
+      const text = this.hive.text(path);
+      if (!note || text === undefined) continue;
+      const has = note.tags.some((t) => t.toLowerCase() === tag);
+      if (on === has) continue;
+      const fmTags = note.frontmatter.tags;
+      const list = Array.isArray(fmTags) ? fmTags.map(String) : typeof fmTags === 'string' ? fmTags.split(/[\s,]+/).filter(Boolean) : [];
+      let next: string;
+      if (on) next = setFrontmatter(text, { tags: [...list, tag] });
+      else {
+        const rest = list.filter((t) => t.replace(/^#/, '').toLowerCase() !== tag);
+        next = setFrontmatter(text, { tags: rest.length ? rest : undefined });
+        next = next.replace(new RegExp(`(^|\\s)#${tag}(?![\\w/-])`, 'gi'), '$1').replace(/[ \t]+$/gm, '');
+      }
+      await this.hive.write(path, next);
+    }
   }
 
   /** Undoes the most recent answer or action from this session. Returns the card it applied to. */
   async undo(now = this.clock()): Promise<string | null> {
     const last = this.undoStack.pop();
-    if (!last) return null;
-    await this.record({ k: 'undo', card: last.card, of: last.id }, now, false);
-    return last.card;
+    if (!last?.length) return null;
+    await this.recordMany(
+      last.map((ev) => ({ k: 'undo', card: ev.card, of: ev.id })),
+      now,
+      false,
+    );
+    for (const run of this.runs.values()) run.seen.delete(last[0].card);
+    return last[0].card;
   }
 
   get canUndo(): boolean {
     return this.undoStack.length > 0;
   }
 
-  /** Every review of a card, oldest first. */
-  history(id: string): ReviewEntry[] {
-    return this.reviews.filter((r) => r.card === id);
+  /** Every review of a card, and manual changes, oldest first. */
+  history(id: string): HistoryItem[] {
+    id = this.resolveId(id);
+    const manual: HistoryItem[] = [];
+    for (const ev of this.events) {
+      if (ev.card !== id || this.undone.has(ev.id)) continue;
+      if (ev.k === 'due' || ev.k === 'forget' || ev.k === 'reposition') manual.push({ card: id, t: ev.t, manual: ev.k });
+    }
+    return [...this.reviews.filter((r) => r.card === id), ...manual].sort((a, b) => a.t - b.t);
+  }
+
+  cardInfo(id: string, now = this.clock()): CardInfo | null {
+    const card = this.card(id);
+    if (!card) return null;
+    const s = this.states.get(card.id);
+    const p = presetFor(this.settings, card.deck);
+    const isNew = !s || s.fsrs.state === 0;
+    return {
+      card,
+      state: s ? stateName(s.fsrs.state) : 'new',
+      due: isNew ? null : s!.fsrs.due.getTime(),
+      interval: s?.fsrs.scheduled_days ?? 0,
+      stability: isNew ? null : s!.fsrs.stability,
+      difficulty: isNew ? null : s!.fsrs.difficulty,
+      retrievability: retrievability(s, now, p),
+      reps: s?.fsrs.reps ?? 0,
+      lapses: s?.fsrs.lapses ?? 0,
+      introduced: s?.introduced,
+      lastReview: s?.fsrs.last_review?.getTime(),
+      flag: s?.flag ?? 0,
+      suspended: !!s?.suspended,
+      buried: (s?.buriedUntil ?? 0) > now,
+      leech: !!s?.leech,
+      marked: this.marked(card),
+      pos: s?.pos,
+      preset: p.name,
+      history: this.history(card.id),
+    };
+  }
+
+  // ---------- search and the browser ----------
+
+  row(card: CardRecord, now = this.clock()): CardRow {
+    const s = this.states.get(card.id);
+    const isNew = !s || s.fsrs.state === 0;
+    return {
+      id: card.id,
+      notePath: card.notePath,
+      noteTitle: this.hive.notes.get(card.notePath)?.title ?? card.notePath,
+      line: card.line,
+      deck: card.deck,
+      kind: card.kind,
+      ord: card.ord,
+      front: card.front,
+      back: card.back,
+      state: s ? stateName(s.fsrs.state) : 'new',
+      due: isNew ? null : s!.fsrs.due.getTime(),
+      interval: isNew ? 0 : s!.fsrs.scheduled_days,
+      reps: s?.fsrs.reps ?? 0,
+      lapses: s?.fsrs.lapses ?? 0,
+      stability: isNew ? null : s!.fsrs.stability,
+      difficulty: isNew ? null : s!.fsrs.difficulty,
+      retrievability: retrievability(s, now, presetFor(this.settings, card.deck)),
+      flag: s?.flag ?? 0,
+      suspended: !!s?.suspended,
+      buried: (s?.buriedUntil ?? 0) > now,
+      leech: !!s?.leech,
+      marked: this.marked(card),
+      added: this.added(card),
+      introduced: s?.introduced ?? null,
+      pos: s?.pos ?? null,
+    };
+  }
+
+  /** Cards matching a search (empty = all), in note order. */
+  search(query: string, now = this.clock()): CardRecord[] {
+    const q = query.trim();
+    const cards = this.cards().sort((a, b) => a.notePath.localeCompare(b.notePath) || a.line - b.line || a.ord - b.ord);
+    if (!q) return cards;
+    const ast = parseQuery(q);
+    if (ast.t === 'all') return cards;
+    const answers = new Map<string, { t: number; r: number }[]>();
+    for (const r of this.reviews) (answers.get(r.card) ?? answers.set(r.card, []).get(r.card)!).push({ t: r.t, r: r.r });
+    return cards.filter((c) => {
+      const note = this.hive.notes.get(c.notePath);
+      if (!note) return false;
+      const row = this.row(c, now);
+      const doc: SearchDoc = {
+        path: c.notePath,
+        title: note.title,
+        text: `${c.front}\n${c.back}`,
+        meta: note,
+        card: {
+          deck: c.deck,
+          kind: c.kind,
+          ord: c.ord,
+          state: row.state,
+          due: row.due,
+          ivl: row.interval,
+          reps: row.reps,
+          lapses: row.lapses,
+          s: row.stability,
+          d: row.difficulty,
+          r: row.retrievability,
+          pos: row.pos,
+          flag: row.flag,
+          suspended: row.suspended,
+          buried: row.buried,
+          leech: row.leech,
+          added: row.added,
+          introduced: row.introduced,
+          answers: answers.get(c.id) ?? [],
+          now,
+          dayStartHour: this.settings.dayStartHour,
+        },
+      };
+      return matchesQuery(doc, ast);
+    });
+  }
+
+  rows(query: string, now = this.clock()): CardRow[] {
+    return this.search(query, now).map((c) => this.row(c, now));
+  }
+
+  // ---------- stats ----------
+
+  stats(opts: { deck?: string; search?: string; range?: StatsRange } = {}, now = this.clock()): ReviewStats {
+    let cards = opts.search?.trim() ? this.search(opts.search, now) : this.cards();
+    if (opts.deck) cards = cards.filter((c) => c.deck === opts.deck || c.deck.startsWith(`${opts.deck}/`));
+    return reviewStats({
+      cards,
+      states: this.states,
+      reviews: this.reviews,
+      now,
+      dayStartHour: this.settings.dayStartHour,
+      presetOf: (c) => presetFor(this.settings, c.deck),
+      range: opts.range ?? 'year',
+    });
+  }
+
+  // ---------- study sessions ----------
+
+  sessions(): StudySession[] {
+    return this.settings.sessions ?? [];
+  }
+
+  async saveSession(session: StudySession): Promise<StudySession> {
+    const list = this.sessions().filter((s) => s.id !== session.id);
+    const s = { ...session, limit: Math.max(1, Math.min(9999, Math.round(session.limit || 100))) };
+    await this.hive.saveSettings({ review: { ...this.settings, sessions: [...list, s] } });
+    this.runs.delete(s.id);
+    this.emit('change');
+    return s;
+  }
+
+  async deleteSession(id: string): Promise<void> {
+    await this.hive.saveSettings({ review: { ...this.settings, sessions: this.sessions().filter((s) => s.id !== id) } });
+    this.runs.delete(id);
+    this.emit('change');
+  }
+
+  /** Builds (or rebuilds) a session's cards from its searches. */
+  rebuildSession(id: string, now = this.clock()): number {
+    const s = this.sessions().find((x) => x.id === id);
+    if (!s) throw new Error('That study session no longer exists.');
+    const pick = (search: string, limit: number, order: SessionOrder, taken: Set<string>) => {
+      const found = this.search(search, now).filter((c) => {
+        const st = this.states.get(c.id);
+        return !taken.has(c.id) && !st?.suspended && !((st?.buriedUntil ?? 0) > now);
+      });
+      return this.orderCards(found, order, now).slice(0, limit);
+    };
+    const first = pick(s.search, s.limit, s.order, new Set());
+    const taken = new Set(first.map((c) => c.id));
+    const second = s.second?.search.trim() ? pick(s.second.search, s.second.limit, s.second.order, taken) : [];
+    const run: SessionRun = { cards: [...first, ...second].map((c) => c.id), seen: new Set(), preview: new Map() };
+    this.runs.set(id, run);
+    return run.cards.length;
+  }
+
+  private orderCards(cards: CardRecord[], order: SessionOrder, now: number): CardRecord[] {
+    const st = (c: CardRecord) => this.states.get(c.id);
+    const day = Math.round(dayStart(now, this.settings.dayStartHour) / 86400000);
+    const key = (c: CardRecord) => hashText(`${c.id}:${day}`);
+    const out = [...cards];
+    switch (order) {
+      case 'due':
+        return out.sort((a, b) => (st(a)?.fsrs.due.getTime() ?? Infinity) - (st(b)?.fsrs.due.getTime() ?? Infinity));
+      case 'added':
+        return out.sort((a, b) => this.added(a) - this.added(b) || a.line - b.line);
+      case 'retrievability': {
+        const r = new Map(out.map((c) => [c.id, retrievability(st(c), now, presetFor(this.settings, c.deck)) ?? 2]));
+        return out.sort((a, b) => r.get(a.id)! - r.get(b.id)!);
+      }
+      case 'interval-asc':
+        return out.sort((a, b) => (st(a)?.fsrs.scheduled_days ?? 0) - (st(b)?.fsrs.scheduled_days ?? 0));
+      case 'interval-desc':
+        return out.sort((a, b) => (st(b)?.fsrs.scheduled_days ?? 0) - (st(a)?.fsrs.scheduled_days ?? 0));
+      case 'lapses':
+        return out.sort((a, b) => (st(b)?.fsrs.lapses ?? 0) - (st(a)?.fsrs.lapses ?? 0));
+      case 'reviews':
+        return out.sort((a, b) => (st(b)?.fsrs.reps ?? 0) - (st(a)?.fsrs.reps ?? 0));
+      default:
+        return out.sort((a, b) => key(a).localeCompare(key(b)));
+    }
+  }
+
+  /** The next card in a study session. */
+  sessionNext(id: string, now = this.clock(), skip: string[] = []): StudyStep {
+    if (!this.runs.has(id)) this.rebuildSession(id, now);
+    const run = this.runs.get(id)!;
+    const s = this.sessions().find((x) => x.id === id);
+    const skipSet = new Set(skip);
+    const live = run.cards.filter((c) => this.card(c));
+    let pick: string | undefined;
+    let fresh = 0;
+    let learn = 0;
+    let due = 0;
+    const learnAhead = now + this.settings.learnAheadMins * 60000;
+    for (const c of live) {
+      const st = this.states.get(c);
+      const back = run.preview.get(c);
+      let ready: number | null;
+      if (s?.reschedule === false) ready = back == null ? now : back === Infinity ? null : back;
+      else if (!run.seen.has(c)) ready = now;
+      else {
+        const name = st ? stateName(st.fsrs.state) : 'new';
+        ready = name === 'learning' || name === 'relearning' ? st!.fsrs.due.getTime() : null;
+      }
+      if (ready == null) continue;
+      if (st?.suspended) continue;
+      const name = st ? stateName(st.fsrs.state) : 'new';
+      if (run.seen.has(c) || back != null) learn++;
+      else if (name === 'new') fresh++;
+      else due++;
+      if (!pick && !skipSet.has(c) && ready <= now) pick = c;
+    }
+    if (!pick) {
+      // Learn ahead within the window, soonest first.
+      const waiting = live
+        .filter((c) => !skipSet.has(c))
+        .map((c) => ({ c, at: s?.reschedule === false ? (run.preview.get(c) ?? Infinity) : run.seen.has(c) ? (this.states.get(c)?.fsrs.due.getTime() ?? Infinity) : Infinity }))
+        .filter((x) => x.at <= learnAhead && x.at !== Infinity)
+        .sort((a, b) => a.at - b.at);
+      pick = waiting[0]?.c;
+    }
+    const card = pick ? this.study(pick, now) : null;
+    if (card && s?.reschedule === false) {
+      // Preview mode shows the preview delays on the buttons.
+      const secs = s.previewSecs ?? [60, 600, 0];
+      card.next = { 1: now + secs[0] * 1000, 2: now + secs[1] * 1000, 3: secs[2] ? now + secs[2] * 1000 : 0, 4: 0 };
+    }
+    return { card, counts: { new: fresh, learn, due }, canUndo: this.canUndo };
+  }
+
+  /** Answers a card in a session: logged as usual, or only remembered in preview mode. */
+  async sessionAnswer(id: string, cardId: string, rating: ReviewRating, ms?: number, now = this.clock()): Promise<string> {
+    const s = this.sessions().find((x) => x.id === id);
+    if (!this.runs.has(id)) this.rebuildSession(id, now);
+    const run = this.runs.get(id)!;
+    if (s?.reschedule === false) {
+      const secs = s.previewSecs ?? [60, 600, 0];
+      const wait = rating === 4 ? 0 : secs[rating - 1];
+      run.preview.set(cardId, wait ? now + wait * 1000 : Infinity);
+      this.emit('change');
+      return cardId;
+    }
+    const stable = await this.answer(cardId, rating, ms, now);
+    run.seen.add(stable);
+    return stable;
+  }
+
+  /** Custom study: raises today's limits, or saves a session from a ready-made search. */
+  async customStudy(c: CustomStudy, now = this.clock()): Promise<StudySession | null> {
+    if (c.kind === 'more-new' || c.kind === 'more-review') {
+      const day = dayStart(now, this.settings.dayStartHour);
+      const extend = (this.settings.extend ?? []).filter((e) => e.day === day);
+      extend.push({ day, deck: c.deck, new: c.kind === 'more-new' ? c.n : 0, review: c.kind === 'more-review' ? c.n : 0 });
+      await this.hive.saveSettings({ review: { ...this.settings, extend } });
+      this.emit('change');
+      return null;
+    }
+    const spec = customStudySearch(c)!;
+    return this.saveSession({ id: 'custom', name: spec.name, search: spec.search, limit: 100, order: spec.order, reschedule: spec.reschedule });
   }
 
   // ---------- internals ----------
 
-  private async record(body: Record<string, unknown> & { k: ReviewEvent['k']; card: string }, now: number, undoable: boolean): Promise<void> {
+  private ids(id: string | string[]): string[] {
+    return Array.isArray(id) ? id : [id];
+  }
+
+  private async bodies(id: string | string[], make: (card: string) => EventBody): Promise<EventBody[]> {
+    const out: EventBody[] = [];
+    for (const i of this.ids(id)) out.push(make(await this.ensureStable(i)));
+    return out;
+  }
+
+  private async recordMany(bodies: EventBody[], now: number, undoable: boolean): Promise<ReviewEvent[]> {
+    if (!bodies.length) return [];
     const t = now;
-    const ev = { v: 1, id: `${this.device}:${t}:${this.seq++}`, t, ...body } as ReviewEvent;
+    const events = bodies.map((body) => ({ v: 1, id: `${this.device}:${t}:${this.seq++}`, t, ...body }) as ReviewEvent);
     const d = new Date(t);
     const file = `${REVIEW_LOG_DIR}/${this.device}/${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}.jsonl`;
-    await this.hive.appendConfigText(file, `${JSON.stringify(ev)}\n`);
-    this.events.push(ev);
-    this.eventIds.add(ev.id);
-    if (undoable) this.undoStack.push(ev);
-    if (ev.k === 'undo' || ev.t < (this.reviews.at(-1)?.t ?? 0)) {
+    await this.hive.appendConfigText(file, events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+    this.events.push(...events);
+    if (undoable) this.undoStack.push(events);
+    if (events.some((e) => e.k === 'undo') || t < (this.reviews.at(-1)?.t ?? 0)) {
       this.replayAll();
     } else {
-      let s = this.states.get(ev.card);
-      if (!s) this.states.set(ev.card, (s = newCardState(ev.t)));
-      const entry = applyEvent(scheduler(this.settings), s, ev, this.settings.dayStartHour);
-      if (entry) this.reviews.push(entry);
+      const settings = this.settings;
+      for (const ev of events) {
+        let s = this.states.get(ev.card);
+        if (!s) this.states.set(ev.card, (s = newCardState(ev.t)));
+        const entry = applyEvent(presetFor(settings, this.card(ev.card)?.deck ?? ''), s, ev, settings.dayStartHour);
+        if (entry) this.reviews.push(entry);
+      }
     }
     this.emit('change');
+    return events;
   }
 
   /** Writes a block id for a provisional card and returns its stable id. */
   private async ensureStable(id: string): Promise<string> {
+    id = this.resolveId(id);
     const card = this.card(id);
     if (!card || !card.provisional) return id;
     const text = this.hive.text(card.notePath);
@@ -216,8 +691,17 @@ export class ReviewStore extends EventEmitter {
     const taken = new Set(this.cards().map((c) => c.key));
     let block = newCardBlockId();
     while (taken.has(block)) block = newCardBlockId();
+    // Every card from this source (reverse, other clozes) gets the stable key too.
+    const rename = (c: string) => (c === card.key || c.startsWith(`${card.key}/`) ? `${block}${c.slice(card.key.length)}` : c);
+    // Old ids still in a window (the study screen, card info, the browser) keep finding their card.
+    for (const c of this.byNote.get(card.notePath) ?? []) if (rename(c.id) !== c.id) this.aliases.set(c.id, rename(c.id));
     await this.hive.write(card.notePath, writeBlockId(text, card.endLine, block));
     this.reparse(card.notePath);
+    for (const run of this.runs.values()) {
+      run.cards = run.cards.map(rename);
+      run.seen = new Set([...run.seen].map(rename));
+      run.preview = new Map([...run.preview].map(([k, v]) => [rename(k), v]));
+    }
     const suffix = card.kind === 'reverse' ? '/r' : card.kind === 'cloze' ? `/c${card.ord}` : '';
     return `${block}${suffix}`;
   }

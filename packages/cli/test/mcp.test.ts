@@ -39,9 +39,10 @@ describe('basalt mcp', () => {
   it('lists its tools', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ['append_to_note', 'create_mind_map', 'create_note', 'daily_note', 'get_backlinks', 'get_outgoing_links', 'hive_guide', 'list_notes', 'list_tags', 'query_notes', 'read_note', 'related_notes', 'rename_note', 'search_notes', 'semantic_search', 'set_properties', 'write_note'].sort(),
+      ['append_to_note', 'card_history', 'cards_due', 'create_cards', 'create_mind_map', 'create_note', 'daily_note', 'get_backlinks', 'get_outgoing_links', 'hive_guide', 'list_notes', 'list_tags', 'query_notes', 'read_note', 'related_notes', 'rename_note', 'review_stats', 'search_notes', 'semantic_search', 'set_properties', 'write_note'].sort(),
     );
     expect(tools.find((t) => t.name === 'read_note')?.annotations?.readOnlyHint).toBe(true);
+    for (const t of ['cards_due', 'review_stats', 'card_history']) expect(tools.find((x) => x.name === t)?.annotations?.readOnlyHint).toBe(true);
   });
 
   it('reads, searches and follows links', async () => {
@@ -78,5 +79,25 @@ describe('basalt mcp', () => {
     const res = await client.callTool({ name: 'write_note', arguments: { note: 'Welcome', content: 'x' } });
     expect(res.isError).toBe(true);
     expect(readFileSync(join(dir, 'Welcome.md'), 'utf8')).toContain('# Welcome');
+  });
+
+  it('adds flashcards to a note and reports what is due', async () => {
+    await call('create_note', { path: 'Spanish', content: '# Spanish\n' });
+    expect((await call('create_cards', { note: 'Spanish', cards: ['not a card'] })).isError).toBe(true);
+    const added = await call('create_cards', { note: 'Spanish', cards: ['hola ::: hello', 'The Spanish for cat is {{c1::gato}}'] });
+    expect(added.data).toEqual({ note: 'Spanish.md', added: 2, cardsInNote: 3 });
+    expect(readFileSync(join(dir, 'Spanish.md'), 'utf8')).toBe('---\ntags: [cards]\n---\n# Spanish\n\n## Flashcards\n\nhola ::: hello\nThe Spanish for cat is {{c1::gato}}\n');
+    const due = await call('cards_due');
+    expect(due.data.counts).toEqual({ new: 3, learn: 0, due: 0 });
+    expect(due.data.decks.map((d: any) => d.deck)).toEqual(['Default']);
+    const hist = await call('card_history', { card: 'gato' });
+    expect(hist.data).toHaveLength(1);
+    expect(hist.data[0]).toMatchObject({ note: 'Spanish.md', kind: 'cloze', front: 'The Spanish for cat is […]', back: 'The Spanish for cat is gato', state: 'new', history: [] });
+    expect((await call('card_history', { card: 'nothing like this' })).isError).toBe(true);
+    const stats = await call('review_stats', { range: 'year' });
+    expect(stats.data.counts.new).toBe(3);
+    expect(stats.data.today.reviews).toBe(0);
+    // Reading never writes a review log.
+    expect(() => readFileSync(join(dir, '.basalt/review/log'))).toThrow();
   });
 });

@@ -339,17 +339,30 @@ export function openComb(): void {
 }
 
 /** Opens the flashcards tab (or focuses it if this pane has one). */
-export function openReview(): void {
+/** Focuses the pane's tab of this kind, or opens one. */
+function openSingleton(kind: 'review' | 'cards' | 'stats', query?: string): void {
   const s = getState();
   const pane = activePane(s);
-  const existing = pane.tabs.find((t) => t.kind === 'review');
+  const existing = pane.tabs.find((t) => t.kind === kind);
   if (existing) {
-    setState({ panes: s.panes.map((p) => (p.id === pane.id ? { ...p, active: existing.id } : p)) });
+    setState({
+      panes: s.panes.map((p) => (p.id === pane.id ? { ...p, active: existing.id, tabs: query == null ? p.tabs : p.tabs.map((t) => (t.id === existing.id ? { ...t, query } : t)) } : p)),
+    });
     return;
   }
-  const tab: Tab = { id: newTabId(), kind: 'review', path: null, mode: 'live', history: [], hIndex: -1 };
+  const tab: Tab = { id: newTabId(), kind, path: null, mode: 'live', history: [], hIndex: -1, ...(query != null ? { query } : {}) };
   setState({ panes: s.panes.map((p) => (p.id === pane.id ? { ...p, tabs: [...p.tabs, tab], active: tab.id } : p)) });
   scheduleWorkspaceSave();
+}
+
+export const openReview = () => openSingleton('review');
+/** The cards browser, optionally with a search. */
+export const openCards = (query?: string) => openSingleton('cards', query);
+export const openStats = () => openSingleton('stats');
+
+/** Shows a card in the Card info panel. */
+export function showCardInfo(id: string): void {
+  setState({ focusCard: id, rightView: 'card', rightOpen: true });
 }
 
 export function openTable(query = '[status]'): void {

@@ -4,6 +4,8 @@ import { NoteView } from './NoteView';
 import { CanvasView } from './CanvasView';
 import { PageView } from './PageView';
 import { GlobalComb } from './CombView';
+import { CardsView } from './CardsView';
+import { StatsView } from './StatsView';
 import { ReviewView } from './ReviewView';
 import { api, closeTab, newNote, openPath, scheduleWorkspaceSave } from '../lib/actions';
 import { formatHotkey } from '../lib/commands';
@@ -14,6 +16,8 @@ function tabTitle(t: Tab): string {
   if (t.kind === 'comb') return 'Comb';
   if (t.kind === 'table') return 'Table';
   if (t.kind === 'review') return 'Flashcards';
+  if (t.kind === 'cards') return 'Cards';
+  if (t.kind === 'stats') return 'Statistics';
   if (t.kind === 'empty') return 'New tab';
   return noteTitle(t.path);
 }
@@ -142,6 +146,10 @@ function View({ tab, paneId, isActive }: { tab: Tab; paneId: string; isActive: b
       return <TableView tab={tab} paneId={paneId} />;
     case 'review':
       return <ReviewView isActive={isActive} />;
+    case 'cards':
+      return <CardsView tab={tab} paneId={paneId} />;
+    case 'stats':
+      return <StatsView />;
     case 'image':
     case 'pdf':
     case 'file':

@@ -290,7 +290,7 @@
           <h2>Flashcards</h2>
           <p>Write flashcards inside your notes and study them with spaced repetition. Basalt schedules each card with FSRS, so cards you know well come back less often and cards you forget come back soon.</p>
           <h3 id="writing-cards">Writing cards</h3>
-          <p>Cards are read from notes tagged <code>#cards</code> (or a tag under it, such as <code>#cards/french</code>) or with <code>cards: true</code> in their properties. To use every note instead, set <b>Settings → Flashcards → Notes with cards</b> to <b>All notes</b>.</p>
+          <p>Cards are read from notes tagged <code>#cards</code> (or a tag under it, such as <code>#cards/french</code>) or with <code>cards: true</code> in their properties. To use every note instead, set <b>Settings → Flashcards → Notes with cards</b> to <b>Every note</b>.</p>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Write</th><th>You get</th></tr></thead>
@@ -305,6 +305,7 @@
           <p>Code blocks, comments and math are ignored. A card's deck is the note's <code>deck:</code> property if it has one (use <code>::</code> or <code>/</code> for subdecks), otherwise its folder.</p>
           <h3 id="studying">Studying</h3>
           <p>Run <b>Study flashcards</b> from the command palette. The deck list shows how many cards are new, learning and due today; pick a deck, then <b>Study</b>. Press <kbd>Space</kbd> to show the answer, then grade yourself with <kbd>1</kbd> Again, <kbd>2</kbd> Hard, <kbd>3</kbd> Good or <kbd>4</kbd> Easy. Each button shows when you'll see the card next. <kbd>U</kbd> undoes the last answer, <kbd>-</kbd> buries a card until tomorrow, <kbd>@</kbd> suspends it, and <kbd>E</kbd> opens its note at the card.</p>
+          <p>While studying, <kbd>Ctrl/Cmd</kbd>+<kbd>1</kbd>–<kbd>6</kbd> flags the card (Red, Orange, Green, Blue, Pink, Turquoise; the same keys clear it), <kbd>*</kbd> marks it (its note gets the <code>#marked</code> tag), and <kbd>I</kbd> opens <b>Card info</b> in the right sidebar: interval, stability, difficulty, the chance you'd recall it now, and every review.</p>
           <div class="pair">
             <figure><img src="../screenshots/flashcards-decks.png" alt="The flashcards deck list with new, learning and due counts" width="1360" height="860" loading="lazy" /><figcaption>The deck list…</figcaption></figure>
             <figure><img src="../screenshots/flashcards-study.png" alt="A card showing its answer with Again, Hard, Good and Easy buttons" width="1360" height="860" loading="lazy" /><figcaption>…and a card with its answer shown.</figcaption></figure>
@@ -312,7 +313,68 @@
           <h3 id="review-history">Your notes and your history</h3>
           <p>The first time you review a card, Basalt adds a short id such as <code>^c-x7k2ab</code> to the end of its line, so the card keeps its history when you edit or move it. Notes are otherwise left alone.</p>
           <p>Review history is kept in <code>.basalt/review/log/</code>: one file per device per month, and each answer is added to the end. Because devices never write to the same file, studying on two synced devices never conflicts, and both end up with the same schedule.</p>
-          <p><b>Settings → Flashcards</b> sets new cards and reviews a day, when the next day starts, desired retention, learning and relearning steps, and the longest interval. Changing the scheduling options reschedules every card from its history.</p>
+          <h3 id="deck-options">Deck options and presets</h3>
+          <p>Choose a deck, then <b>Options</b>. A deck uses a <b>preset</b>: a named set of options that several decks can share. Subdecks use their parent's preset unless you choose another. <b>Default</b> is the preset in <b>Settings → Flashcards</b>; <b>New preset</b> copies the current one so you can change it for one deck. Changes save as you make them, and changing the scheduling options reschedules the deck's cards from their history.</p>
+          <figure>
+            <img src="../screenshots/flashcards-options.png" alt="Deck options with a preset picker and daily limits" width="1360" height="860" loading="lazy" />
+            <figcaption>Deck options.</figcaption>
+          </figure>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+              <tbody>
+                <tr><td>New cards a day, Reviews a day</td><td>The most shown in a day. A deck's limit also caps its subdecks together.</td></tr>
+                <tr><td>New cards ignore the review limit</td><td>Keeps new cards coming after the day's reviews have run out.</td></tr>
+                <tr><td>Limits start from the top</td><td>When you study a subdeck, the limits of the decks above it apply too.</td></tr>
+                <tr><td>Desired retention</td><td>How likely you want to be to remember a card when it comes back (70–99%).</td></tr>
+                <tr><td>Learning and relearning steps; maximum interval</td><td>Delays before a new or forgotten card graduates, like <code>1m 10m</code>, and the longest wait.</td></tr>
+                <tr><td>Gather and sort new cards; new cards; day-long learning steps; sort reviews</td><td>The order cards come in, and whether new and learning cards mix with reviews or come before or after them.</td></tr>
+                <tr><td>Hide new, review and learning siblings</td><td>After you answer a card, other cards from the same line (the reverse, other clozes) wait until tomorrow.</td></tr>
+                <tr><td>Leech after, When a card becomes a leech</td><td>A card you keep forgetting gets the <code>#leech</code> tag after this many lapses (then every half as many again), and is suspended if you choose.</td></tr>
+                <tr><td>Longest answer time, Show a timer</td><td>Long answers count as this long in statistics; the timer shows time on the card.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><b>Settings → Flashcards</b> also has which notes hold cards, when the next day starts, and how far ahead learning cards may be shown when nothing else is due.</p>
+          <h3 id="study-sessions">Study sessions and custom study</h3>
+          <p>A <b>study session</b> is a saved search you can study, like everything you forgot this week or one chapter's verbs across decks. Cards stay in their decks. Choose <b>New session</b> under the deck list, give it a search, a limit and an order, and optionally a second search to fill up after the first. Turn off <b>Answers change when cards come back</b> for a preview: answers don't change the schedule, and Again, Hard and Good show the card again after the delays you set.</p>
+          <p><b>Custom study</b> on a deck gives you more new cards or reviews for today only, or makes a session of forgotten cards, cards due in the next few days, recently added cards, or cards with certain tags.</p>
+          <h3 id="cards-browser">Browsing and searching cards</h3>
+          <p>Run <b>Browse flashcards</b> (or <b>Browse</b> on the deck list). The table lists every card with its deck, due date, interval, difficulty, reviews and lapses; click a column to sort. Select cards (Shift and Ctrl/Cmd work as usual, or tick the boxes) to suspend, unbury, flag, mark, set a due date, forget, reposition or move them to another deck. Moving cards sets <code>deck:</code> on their notes. Double-click a card to open it in its note.</p>
+          <figure>
+            <img src="../screenshots/flashcards-browser.png" alt="The cards browser with a search and selected cards" width="1360" height="860" loading="lazy" />
+            <figcaption>The cards browser.</figcaption>
+          </figure>
+          <p>The search box takes the usual search language plus these card searches:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Search</th><th>Finds</th></tr></thead>
+              <tbody>
+                <tr><td><code>deck:Spanish</code>, <code>deck:"Lang::Spanish"</code>, <code>deck:Lang*</code></td><td>Cards in a deck and its subdecks.</td></tr>
+                <tr><td><code>is:new</code>, <code>is:learn</code>, <code>is:review</code>, <code>is:due</code></td><td>Cards in that state; due means due by tomorrow.</td></tr>
+                <tr><td><code>is:suspended</code>, <code>is:buried</code>, <code>is:leech</code>, <code>is:marked</code>, <code>is:flagged</code>, <code>flag:1</code></td><td>Cards you've set aside, tagged or flagged.</td></tr>
+                <tr><td><code>card:basic</code>, <code>card:reverse</code>, <code>card:cloze</code>, <code>card:2</code></td><td>By kind, or cloze number.</td></tr>
+                <tr><td><code>rated:7</code>, <code>rated:7:1</code></td><td>Answered in the last 7 days; with <code>:1</code>, answered Again.</td></tr>
+                <tr><td><code>added:30</code>, <code>introduced:7</code></td><td>Added in the last 30 days; first studied in the last 7.</td></tr>
+                <tr><td><code>prop:ivl&gt;=30</code>, <code>prop:due=1</code>, <code>prop:lapses&gt;3</code></td><td>By interval, days until due, reviews (<code>reps</code>), lapses, stability (<code>s</code>), difficulty (<code>d</code>), recall chance (<code>r</code>) or new-card position (<code>pos</code>).</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3 id="flashcard-stats">Statistics</h3>
+          <p>Run <b>Flashcard statistics</b> (or <b>Statistics</b> on the deck list) for one deck or all of them over a month, quarter, year or all time: today's study, your streak, a calendar of reviews per day, reviews by kind, what's due in the coming days, cards by state, and charts of intervals, recall chance, difficulty and stability, with retention for young and mature cards. Hover a column for its numbers, or turn on <b>Show as tables</b>.</p>
+          <figure>
+            <img src="../screenshots/flashcards-stats.png" alt="Flashcard statistics with today's numbers, a review calendar and charts" width="1360" height="860" loading="lazy" />
+            <figcaption>Flashcard statistics.</figcaption>
+          </figure>
+          <h3 id="generate-cards">Writing cards with the assistant</h3>
+          <p>In a note, run <b>Generate flashcards from this note</b> (select text first to use only that part). Choose how many and what kind, then <b>Write cards</b>. The assistant's model writes them from the note; untick any you don't want and <b>Add</b>. They're added under a <b>Flashcards</b> heading at the end of the note, which is tagged <code>#cards</code> if it wasn't, so you can edit them like any other text.</p>
+          <figure>
+            <img src="../screenshots/flashcards-generate.png" alt="Generated flashcards with checkboxes to choose which to add" width="1360" height="860" loading="lazy" />
+            <figcaption>Choosing which generated cards to keep.</figcaption>
+          </figure>
+          <h3 id="cards-cli">From an AI app or the terminal</h3>
+          <p>Connected AI apps get <code>cards_due</code>, <code>review_stats</code> and <code>card_history</code> to see how your study is going, and <code>create_cards</code> to add cards to a note (see <a href="#mcp-tools">What the AI app can do</a>). They can't answer cards for you.</p>
+          <p>The <code>basalt</code> command line has <code>basalt cards list [search]</code>, <code>basalt cards due</code>, <code>basalt cards stats</code> and <code>basalt cards add &lt;note&gt; "Question :: Answer"</code>, each with <code>--deck</code> and <code>--json</code>. <code>basalt review</code> studies in the terminal: Enter shows the answer, then <kbd>1</kbd>–<kbd>4</kbd> (Enter alone is Good), <kbd>u</kbd> undoes and <kbd>q</kbd> quits. It keeps its own review log, under an id it saves in <code>~/.config/basalt/device-id</code> (or <code>$XDG_CONFIG_HOME</code>).</p>
         </section>
 
         <!-- ───────────────────────────── AI agent ───────────────────────────── -->
@@ -461,6 +523,8 @@
                 <tr><td><code>set_properties</code></td><td>Sets or removes frontmatter properties.</td></tr>
                 <tr><td><code>rename_note</code></td><td>Renames or moves a note or folder and updates links.</td></tr>
                 <tr><td><code>daily_note</code></td><td>Returns (and creates) a daily note.</td></tr>
+                <tr><td><code>cards_due</code>, <code>review_stats</code>, <code>card_history</code></td><td>Flashcards due per deck, study statistics, and a card's schedule and reviews. Read only.</td></tr>
+                <tr><td><code>create_cards</code></td><td>Adds flashcards to a note under a Flashcards heading and tags it <code>#cards</code>.</td></tr>
               </tbody>
             </table>
           </div>
@@ -601,7 +665,7 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
                 <tr><td>Files and links</td><td>Folder for new notes, folder for attachments, update links when renaming, file recovery snapshot interval.</td></tr>
                 <tr><td>Daily notes and templates</td><td>Daily notes folder, date format and template; templates folder; unique note name format.</td></tr>
                 <tr><td>Appearance</td><td>Theme (Comb, Basalt or follow the system), accent colour, interface and note fonts, text size, line width, density, icon size; sidebar toolbar buttons; which sidebar tabs, panels and status-bar items show; this hive's crest colour or emoji; export, import and reset themes; CSS snippets.</td></tr>
-                <tr><td>Flashcards</td><td>Which notes have cards (tagged or all), new cards and reviews a day, when the next day starts, desired retention, learning and relearning steps, maximum interval. See <a href="#flashcards">Flashcards</a>.</td></tr>
+                <tr><td>Flashcards</td><td>Which notes have cards (tagged or all), when the next day starts, how far to learn ahead, and the Default preset: limits, scheduling, order, siblings, leeches and the timer. See <a href="#deck-options">Deck options and presets</a>.</td></tr>
                 <tr><td>Hotkeys</td><td>Every command with its shortcut. Click one and press new keys to rebind it.</td></tr>
                 <tr><td>AI agent</td><td>See <a href="#ai-agent">AI agent</a>.</td></tr>
                 <tr><td>Connect with MCP</td><td>See <a href="#connect-with-mcp">Connect with MCP</a>.</td></tr>
@@ -647,7 +711,7 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
               </tbody>
             </table>
           </div>
-          <p>Other commands include Study flashcards, New canvas, New HTML page, New mind map, New folder, New unique note, Open a table of notes, Edit in live preview, Edit as source, Show backlinks, Show outline, Show properties, Show related notes, Use the Comb theme, Use the Basalt theme, Switch light and dark theme, Edit hotkeys, AI agent settings, Connect your AI app (MCP), Open file recovery, Open a random note, Check for updates and Show updates.</p>
+          <p>Other commands include Study flashcards, Browse flashcards, Flashcard statistics, Show card info, Generate flashcards from this note, New canvas, New HTML page, New mind map, New folder, New unique note, Open a table of notes, Edit in live preview, Edit as source, Show backlinks, Show outline, Show properties, Show related notes, Use the Comb theme, Use the Basalt theme, Switch light and dark theme, Edit hotkeys, AI agent settings, Connect your AI app (MCP), Open file recovery, Open a random note, Check for updates and Show updates.</p>
         </section>
 
         <!-- ───────────────────────────── Design ───────────────────────────── -->

@@ -2,7 +2,7 @@ import { useRef, useSyncExternalStore } from 'react';
 import { LinkResolver, extOf, isNote } from '@basalt/core/browser';
 import type { HiveSnapshot, NoteSummary, PluginInfo, PluginPermission } from '../../shared/api';
 
-export type ViewKind = 'note' | 'page' | 'canvas' | 'comb' | 'image' | 'pdf' | 'file' | 'empty' | 'search' | 'table' | 'review';
+export type ViewKind = 'note' | 'page' | 'canvas' | 'comb' | 'image' | 'pdf' | 'file' | 'empty' | 'search' | 'table' | 'review' | 'cards' | 'stats';
 export type EditMode = 'live' | 'source' | 'reading';
 
 export interface Tab {
@@ -28,7 +28,7 @@ export interface PaneState {
 }
 
 export type LeftView = 'files' | 'search' | 'tags' | 'bookmarks';
-export type RightView = 'backlinks' | 'outline' | 'properties' | 'comb' | 'related' | 'assistant' | 'plugins';
+export type RightView = 'backlinks' | 'outline' | 'properties' | 'comb' | 'related' | 'assistant' | 'plugins' | 'card';
 export type Theme = 'comb' | 'basalt' | 'auto';
 
 export interface Toast {
@@ -79,6 +79,10 @@ export interface State {
   recoveryFor: string | null;
   /** The Illustrate dialog: what to start from. */
   illustrate: { source: 'note' | 'sketch' | 'picture'; kind?: 'mindmap' | 'flowchart' | 'sequence' | 'chart' } | null;
+  /** The flashcard shown in the Card info panel (the one being studied or selected). */
+  focusCard: string | null;
+  /** Open the Generate flashcards dialog for a note (and selection). */
+  generateCards: { path: string; selection?: string } | null;
   toasts: Toast[];
   prompt: PromptState | null;
   bookmarks: Bookmark[];
@@ -135,6 +139,8 @@ let state: State = {
   settingsOpen: null,
   recoveryFor: null,
   illustrate: null,
+  focusCard: null,
+  generateCards: null,
   toasts: [],
   prompt: null,
   bookmarks: [],

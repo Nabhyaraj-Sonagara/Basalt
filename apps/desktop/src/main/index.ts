@@ -3,7 +3,7 @@ import { existsSync, promises as fs } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { CONFIG_DIR, Hive, ReviewStore, parseBasaltUri, safeRelPath, type HiveEvent, type ReviewRating } from '@basalt/core';
+import { CONFIG_DIR, Hive, ReviewStore, parseBasaltUri, safeRelPath, type CustomStudy, type FlagNumber, type HiveEvent, type ReviewRating, type StatsRange, type StudySession } from '@basalt/core';
 import {
   PROVIDER_PRESETS,
   SemanticIndex,
@@ -13,13 +13,15 @@ import {
   claudeConsoleSignIn,
   createEmbedder,
   createProvider,
+  extractFlashcards,
   extractIllustration,
+  flashcardsPrompt,
   illustrationPrompt,
   openAiBaseUrl,
   type ProviderConfig,
   type SemanticHit,
 } from '@basalt/ai';
-import type { AiSettings, AppInfo, ChatStart, IllustrateRequest, ConnectClientId, HiveChange, HiveSnapshot, NoteSummary, ProviderSettings, UriRequest } from '../shared/api';
+import type { AiSettings, AppInfo, ChatStart, FlashcardsRequest, IllustrateRequest, ConnectClientId, HiveChange, HiveSnapshot, NoteSummary, ProviderSettings, UriRequest } from '../shared/api';
 import { editableContextMenu, installMenu } from './menu';
 import { checkForUpdates, initUpdater, installUpdate, updateStatus } from './updater';
 import { SyncController } from './sync';
@@ -110,6 +112,12 @@ async function getDeviceId(): Promise<string> {
     await fs.writeFile(file, JSON.stringify({ id: deviceId }));
   }
   return deviceId;
+}
+
+/** Card ids from the renderer: one id or a list. */
+function cardIds(v: unknown): string[] {
+  const list = Array.isArray(v) ? v : [v];
+  return list.map(String).filter(Boolean).slice(0, 10000);
 }
 
 function requireReview(): ReviewStore {
@@ -342,6 +350,33 @@ async function illustrate(req: IllustrateRequest): Promise<{ text: string }> {
   }
 }
 
+/** Asks the chat model for flashcards from a note (or a selection of it); nothing is written yet. */
+async function generateFlashcards(req: FlashcardsRequest): Promise<{ cards: { line: string; kind: string; front: string; back: string }[] }> {
+  const h = requireHive();
+  const id = req.providerId ?? ai.chatProvider;
+  if (!id) throw new Error('Set up a model in Settings → Assistant first.');
+  const cfg = providerConfig(id);
+  if (!cfg.model) throw new Error(`Pick a model for ${cfg.label} in Settings → Assistant.`);
+  const text = req.selection?.trim() || (h.exists(req.notePath) ? await h.read(req.notePath) : '');
+  if (!text.trim()) throw new Error('The note is empty.');
+  const title = h.notes.get(req.notePath)?.title;
+  const { system, user } = flashcardsPrompt({ title, text, count: req.count, style: req.style, instructions: req.instructions });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 180_000);
+  if (req.id) illustrations.set(req.id, ctrl);
+  try {
+    let out = '';
+    for await (const t of createProvider(cfg).stream({ system, messages: [{ role: 'user', content: user }], maxTokens: 8000, signal: ctrl.signal })) out += t;
+    return { cards: extractFlashcards(out, Math.max(1, Math.min(50, req.count))) };
+  } catch (err) {
+    if (ctrl.signal.aborted) throw new Error(req.id && !illustrations.has(req.id) ? 'Cancelled.' : 'The model took too long to answer.');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    if (req.id) illustrations.delete(req.id);
+  }
+}
+
 async function saveProvider(p: ProviderSettings, apiKey?: string | null): Promise<AiSettings> {
   const { hasKey: _ignored, signedIn: _signedIn, ...cfg } = p;
   // `http://localhost:1234` means `http://localhost:1234/v1` (LM Studio and friends only answer under /v1).
@@ -563,6 +598,7 @@ function registerIpc() {
     if (patch && typeof patch === 'object' && 'review' in patch && review) {
       review.reparseAll();
       review.replayAll();
+      broadcast('review:change', null);
     }
     return saved;
   });
@@ -575,8 +611,42 @@ function registerIpc() {
     return requireReview().answer(String(id), r as ReviewRating, typeof ms === 'number' ? ms : undefined);
   });
   handle('review:undo', () => requireReview().undo());
-  handle('review:bury', (id) => requireReview().bury(String(id)));
-  handle('review:suspend', (id) => requireReview().suspend(String(id)));
+  handle('review:bury', (id) => requireReview().bury(cardIds(id)));
+  handle('review:suspend', (id) => requireReview().suspend(cardIds(id)));
+  handle('review:unsuspend', (ids) => requireReview().unsuspend(cardIds(ids)));
+  handle('review:unbury', (ids) => requireReview().unbury(cardIds(ids)));
+  handle('review:flag', (ids, f) => {
+    const n = Number(f);
+    if (!Number.isInteger(n) || n < 0 || n > 6) throw new Error('Flag must be 0 to 6.');
+    return requireReview().flag(cardIds(ids), n as FlagNumber);
+  });
+  handle('review:setDue', (ids, spec) => requireReview().setDue(cardIds(ids), String(spec)));
+  handle('review:forget', (ids, counts) => requireReview().forget(cardIds(ids), counts === true));
+  handle('review:reposition', (ids, start, step) => requireReview().reposition(cardIds(ids), Number(start) || 0, Number(step) || 1));
+  handle('review:mark', (ids) => requireReview().mark(cardIds(ids)));
+  handle('review:changeDeck', (ids, deck) => requireReview().changeDeck(cardIds(ids), String(deck)));
+  handle('review:cardInfo', (id) => requireReview().cardInfo(String(id)));
+  handle('review:rows', (q) => requireReview().rows(String(q ?? '')));
+  handle('review:stats', (opts) => {
+    const o = (opts ?? {}) as { deck?: unknown; search?: unknown; range?: unknown };
+    const range = ['month', 'quarter', 'year', 'all'].includes(String(o.range)) ? (o.range as StatsRange) : 'year';
+    return requireReview().stats({ deck: o.deck ? String(o.deck) : undefined, search: o.search ? String(o.search) : undefined, range });
+  });
+  handle('review:sessions', () => requireReview().sessions());
+  handle('review:saveSession', (s) => requireReview().saveSession(s as StudySession));
+  handle('review:deleteSession', (id) => requireReview().deleteSession(String(id)));
+  handle('review:rebuildSession', (id) => requireReview().rebuildSession(String(id)));
+  handle('review:sessionNext', (id, skip) => requireReview().sessionNext(String(id), undefined, Array.isArray(skip) ? skip.map(String) : []));
+  handle('review:sessionAnswer', (id, card, rating, ms) => {
+    const r = Number(rating);
+    if (![1, 2, 3, 4].includes(r)) throw new Error('Rating must be 1 to 4.');
+    return requireReview().sessionAnswer(String(id), String(card), r as ReviewRating, typeof ms === 'number' ? ms : undefined);
+  });
+  handle('review:customStudy', (c) => requireReview().customStudy(c as CustomStudy));
+  handle('review:addCards', (path, lines) => {
+    if (typeof path !== 'string' || !Array.isArray(lines)) throw new Error('Expected a note path and card lines.');
+    return requireReview().addCards(path, lines.map(String));
+  });
   handle('hive:readConfig', (n: string) => requireHive().readConfig(n));
   handle('hive:writeConfig', (n: string, d: unknown) => requireHive().writeConfig(n, d));
   handle('hive:readConfigText', (n: string) => requireHive().readConfigText(n));
@@ -653,6 +723,7 @@ function registerIpc() {
   });
   handle('ai:cancel', (id: string) => chats.get(id)?.abort());
   handle('ai:illustrate', (req: IllustrateRequest) => illustrate(req));
+  handle('ai:flashcards', (req: FlashcardsRequest) => generateFlashcards(req));
   handle('ai:cancelIllustrate', (id: string) => {
     const c = illustrations.get(id);
     illustrations.delete(id);

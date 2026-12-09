@@ -2,8 +2,8 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
-import { CONFIG_DIR, parseMindmap, serializeMindmap, type Hive } from '@basalt/core';
-import { newNotePath, resolveNote, semanticIndex } from './notes';
+import { CONFIG_DIR, parseMindmap, serializeMindmap, type Hive, type ReviewStore } from '@basalt/core';
+import { cardSummary, newNotePath, openReview, resolveNote, semanticIndex } from './notes';
 import { version as VERSION } from '../package.json';
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
@@ -28,7 +28,7 @@ export function createMcpServer(hive: Hive): McpServer {
   const server = new McpServer(
     { name: 'basalt', version: VERSION },
     {
-      instructions: `Basalt hive "${hive.name}": a folder of linked Markdown notes. Read the hive_guide tool first for this hive's conventions. Link notes with [[Note name]]. Prefer append_to_note and set_properties over rewriting whole notes. To draw something, add a \`\`\`mermaid code block (flowchart, sequenceDiagram, pie, xychart-beta…) to a note, or make a mind map with create_mind_map; Basalt renders both. For something interactive, create_note a self-contained .html page (inline CSS and JS, or files next to it; pages run offline in a sandbox with no network) and embed it in a note with ![[page.html]] or ![[page.html|400]] for a 400px-tall frame.`,
+      instructions: `Basalt hive "${hive.name}": a folder of linked Markdown notes. Read the hive_guide tool first for this hive's conventions. Link notes with [[Note name]]. Prefer append_to_note and set_properties over rewriting whole notes. To draw something, add a \`\`\`mermaid code block (flowchart, sequenceDiagram, pie, xychart-beta…) to a note, or make a mind map with create_mind_map; Basalt renders both. For something interactive, create_note a self-contained .html page (inline CSS and JS, or files next to it; pages run offline in a sandbox with no network) and embed it in a note with ![[page.html]] or ![[page.html|400]] for a 400px-tall frame. Flashcards live in notes tagged #cards as "Question :: Answer" lines; use cards_due, review_stats and card_history to see study progress and create_cards to add cards.`,
     },
   );
   const ro = { readOnlyHint: true, openWorldHint: false } as const;
@@ -187,6 +187,95 @@ export function createMcpServer(hive: Hive): McpServer {
         if (Number.isNaN(d.getTime())) throw new Error(`Not a date: ${date}`);
         const res = await hive.dailyNote(d);
         return { ...res, content: await hive.read(res.path) };
+      }),
+  );
+
+  // Flashcards. Reading never writes; create_cards appends to a note and never logs reviews.
+  let reviewStore: Promise<ReviewStore> | null = null;
+  const review = () => (reviewStore ??= openReview(hive, 'mcp'));
+  const deckQuery = (deck?: string) => (deck?.trim() ? `deck:"${deck.trim().replace(/::/g, '/')}" ` : '');
+
+  server.registerTool(
+    'cards_due',
+    {
+      title: 'Flashcards due',
+      description: 'Flashcards to study today: New / Learn / Due counts per deck, and the cards due now. Cards are written in notes as "Question :: Answer", "Term ::: Meaning" or clozes {{c1::word}}.',
+      inputSchema: { deck: z.string().optional().describe('Deck, e.g. "Spanish" or "Spanish::Verbs"'), limit: z.number().int().positive().max(500).optional() },
+      annotations: ro,
+    },
+    ({ deck, limit }) =>
+      guard(async () => {
+        const store = await review();
+        const d = (deck ?? '').trim().replace(/::/g, '/');
+        return {
+          counts: store.counts(d),
+          decks: store.decks().map(function flat(n): unknown {
+            return { deck: n.path.replace(/\//g, '::'), new: n.new, learn: n.learn, due: n.due, total: n.total, preset: n.preset, ...(n.children.length ? { subdecks: n.children.map(flat) } : {}) };
+          }),
+          due: store.rows(`${deckQuery(deck)}is:due -is:suspended -is:buried`).slice(0, limit ?? 50).map(cardSummary),
+        };
+      }),
+  );
+
+  server.registerTool(
+    'review_stats',
+    {
+      title: 'Flashcard statistics',
+      description: 'Study statistics: today, reviews per day, cards by state, future due, retention and intervals.',
+      inputSchema: { deck: z.string().optional(), range: z.enum(['month', 'quarter', 'year', 'all']).optional().describe('Default month') },
+      annotations: ro,
+    },
+    ({ deck, range }) =>
+      guard(async () => {
+        const s = (await review()).stats({ deck: deck?.trim().replace(/::/g, '/') || undefined, range: range ?? 'month' });
+        return { ...s, futureDue: s.futureDue.slice(0, 31), days: s.days.filter((d) => d.learn + d.young + d.mature + d.relearn > 0) };
+      }),
+  );
+
+  server.registerTool(
+    'card_history',
+    {
+      title: 'Card history',
+      description: 'A flashcard’s schedule (interval, stability, difficulty, recall chance) and every review. Find cards by id or by a card search like "deck:Spanish prop:lapses>3" or words on the card.',
+      inputSchema: { card: z.string().describe('Card id, or a search'), limit: z.number().int().positive().max(50).optional() },
+      annotations: ro,
+    },
+    ({ card, limit }) =>
+      guard(async () => {
+        const store = await review();
+        const ids = store.card(card) ? [card] : store.search(card).map((c) => c.id);
+        if (!ids.length) throw new Error(`No card matches "${card}".`);
+        return ids.slice(0, limit ?? 5).map((id) => {
+          const info = store.cardInfo(id)!;
+          const iso = (t?: number | null) => (t ? new Date(t).toISOString() : null);
+          return {
+            ...cardSummary(store.row(info.card)),
+            stability: info.stability,
+            difficulty: info.difficulty,
+            recallChance: info.retrievability,
+            introduced: iso(info.introduced),
+            lastReview: iso(info.lastReview),
+            preset: info.preset,
+            history: info.history.map((h) => ('manual' in h ? { at: iso(h.t), action: h.manual } : { at: iso(h.t), rating: ['', 'again', 'hard', 'good', 'easy'][h.r], before: h.before, intervalDays: Math.round(h.ivl * 100) / 100, ...(h.ms ? { seconds: Math.round(h.ms / 1000) } : {}) })),
+          };
+        });
+      }),
+  );
+
+  server.registerTool(
+    'create_cards',
+    {
+      title: 'Create flashcards',
+      description:
+        'Adds flashcards to a note under a "## Flashcards" heading, and tags the note #cards so they are studied. One card per string: "Question :: Answer", "Term ::: Meaning" (studied both ways) or a cloze sentence like "{{c1::Lima}} is the capital of Peru". Only write facts from the hive.',
+      inputSchema: { note: z.string().describe('Path or link text of an existing note'), cards: z.array(z.string()).min(1).max(100) },
+      annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    ({ note, cards }) =>
+      guard(async () => {
+        const path = resolveNote(hive, note);
+        const total = await (await review()).addCards(path, cards);
+        return { note: path, added: cards.length, cardsInNote: total };
       }),
   );
 

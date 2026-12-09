@@ -1,9 +1,10 @@
 import { Command } from 'commander';
+import { createInterface } from 'node:readline';
 import { resolve } from 'node:path';
-import { Hive } from '@basalt/core';
+import { formatInterval, Hive, type ReviewRating } from '@basalt/core';
 import { buildSystemPrompt, claudeConsoleSignIn, createProvider, providersFromEnv } from '@basalt/ai';
 import { runMcp } from './mcp';
-import { newNotePath, resolveNote, semanticIndex } from './notes';
+import { cardSummary, cliDeviceId, newNotePath, openReview, plainCard, resolveNote, semanticIndex } from './notes';
 import { version } from '../package.json';
 
 const program = new Command();
@@ -249,6 +250,139 @@ program
     }
     if (opts().json) out({ provider: cfg.id, model: cfg.model, answer, sources: retrieved.map((r) => r.path) }, () => '');
     else process.stdout.write('\n');
+  });
+
+const deckPath = (d?: string) => (d ?? '').trim().replace(/::/g, '/');
+const deckQuery = (d?: string) => (deckPath(d) ? `deck:"${deckPath(d)}" ` : '');
+const cardLine = (c: Record<string, unknown>) => `${String(c.front)}  →  ${String(c.back)}  [${String(c.deck)}, ${String(c.state)}]`;
+
+const cards = program.command('cards').description('Flashcards written in notes: "Question :: Answer", "Term ::: Meaning" or {{c1::clozes}}');
+
+cards
+  .command('list [query...]')
+  .description('List cards, optionally matching a search (deck:, is:due, flag:1, prop:lapses>3, words…)')
+  .option('-d, --deck <deck>')
+  .option('-n, --limit <n>', 'at most this many', '200')
+  .action(async (q: string[], o: { deck?: string; limit: string }) => {
+    const store = await openReview(await getHive());
+    const rows = store.rows(`${deckQuery(o.deck)}${q.join(' ')}`.trim()).slice(0, Number(o.limit) || 200).map(cardSummary);
+    out(rows, () => (rows.length ? rows.map(cardLine).join('\n') : 'No cards match.'));
+  });
+
+cards
+  .command('due')
+  .description('Cards to study today, with New / Learn / Due counts per deck')
+  .option('-d, --deck <deck>')
+  .action(async (o: { deck?: string }) => {
+    const store = await openReview(await getHive());
+    const counts = store.counts(deckPath(o.deck));
+    const decks: { deck: string; new: number; learn: number; due: number }[] = [];
+    const walk = (ns: ReturnType<typeof store.decks>, depth: number) => {
+      for (const n of ns) {
+        decks.push({ deck: `${'  '.repeat(depth)}${n.path.replace(/\//g, '::')}`, new: n.new, learn: n.learn, due: n.due });
+        walk(n.children, depth + 1);
+      }
+    };
+    walk(store.decks(), 0);
+    const due = store.rows(`${deckQuery(o.deck)}is:due -is:suspended -is:buried`).map(cardSummary);
+    out({ counts, decks: decks.map((d) => ({ ...d, deck: d.deck.trim() })), due }, () => {
+      const w = Math.max(4, ...decks.map((d) => d.deck.length));
+      const lines = [`${'Deck'.padEnd(w)}   New  Learn    Due`, ...decks.map((d) => `${d.deck.padEnd(w)} ${String(d.new).padStart(5)} ${String(d.learn).padStart(6)} ${String(d.due).padStart(6)}`)];
+      lines.push('', `Today: ${counts.new} new, ${counts.learn} learning, ${counts.due} due. Study with \`basalt review\`.`);
+      return lines.join('\n');
+    });
+  });
+
+cards
+  .command('stats')
+  .description('Study statistics: today, retention, cards by state, upcoming reviews')
+  .option('-d, --deck <deck>')
+  .option('-r, --range <range>', 'month, quarter, year or all', 'month')
+  .action(async (o: { deck?: string; range: string }) => {
+    const store = await openReview(await getHive());
+    const range = (['month', 'quarter', 'year', 'all'].includes(o.range) ? o.range : 'month') as 'month';
+    const s = store.stats({ deck: deckPath(o.deck) || undefined, range });
+    out(s, () => {
+      const pct = (x: { pass: number; total: number }) => (x.total ? `${Math.round((x.pass / x.total) * 100)}%` : '—');
+      const studied = s.days.reduce((a, d) => a + d.learn + d.young + d.mature + d.relearn, 0);
+      return [
+        `Today: ${s.today.reviews} cards${s.today.correct == null ? '' : `, ${Math.round(s.today.correct * 100)}% correct`}, ${Math.round(s.today.timeMs / 60000)} min`,
+        `Last ${s.days.length} days: ${studied} reviews, streak ${s.streak} day${s.streak === 1 ? '' : 's'}`,
+        `Cards: ${s.counts.new} new, ${s.counts.learning} learning, ${s.counts.relearning} relearning, ${s.counts.young} young, ${s.counts.mature} mature, ${s.counts.suspended} suspended`,
+        `Retention: young ${pct(s.retention.young)}, mature ${pct(s.retention.mature)}`,
+        `Due: ${s.futureDue[0] ?? 0} today, ${s.futureDue[1] ?? 0} tomorrow, ${s.futureDue.slice(0, 7).reduce((a, b) => a + b, 0)} this week`,
+      ].join('\n');
+    });
+  });
+
+cards
+  .command('add <note> <cards...>')
+  .description('Add cards to a note under "## Flashcards" (tags it #cards if needed). One argument per card.')
+  .action(async (ref: string, lines: string[]) => {
+    const hive = await getHive();
+    const path = resolveNote(hive, ref);
+    const total = await (await openReview(hive)).addCards(path, lines);
+    out({ note: path, added: lines.length, cardsInNote: total }, () => `Added ${lines.length} card${lines.length === 1 ? '' : 's'} to ${path} (${total} in the note).`);
+  });
+
+program
+  .command('review')
+  .description('Study due flashcards in the terminal: Enter shows the answer, then 1 Again, 2 Hard, 3 Good, 4 Easy (u undoes, q quits)')
+  .option('-d, --deck <deck>')
+  .option('-n, --limit <n>', 'stop after this many cards')
+  .action(async (o: { deck?: string; limit?: string }) => {
+    const hive = await getHive();
+    const store = await openReview(hive, cliDeviceId());
+    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: !!process.stdin.isTTY });
+    const lines = rl[Symbol.asyncIterator]();
+    const ask = async (prompt: string): Promise<string | null> => {
+      process.stdout.write(prompt);
+      const r = await lines.next();
+      return r.done ? null : String(r.value).trim().toLowerCase();
+    };
+    const tty = !!process.stdout.isTTY;
+    const bold = (t: string) => (tty ? `\x1b[1m${t}\x1b[22m` : t);
+    const show = (md: string) => plainCard(md.replace(/<span class="cloze">(.*?)<\/span>/g, (_m, t: string) => bold(t)));
+    const limit = Number(o.limit) || Infinity;
+    let done = 0;
+    let quit = false;
+    while (!quit && done < limit) {
+      const step = store.next(deckPath(o.deck));
+      if (!step.card) {
+        const c = step.counts;
+        process.stdout.write(done ? `\nDone: ${done} card${done === 1 ? '' : 's'}.${c.learn ? ` ${c.learn} still learning; they come back later today.` : ''}\n` : 'Nothing is due.\n');
+        break;
+      }
+      const sc = step.card;
+      process.stdout.write(`\n[${sc.card.deck.replace(/\//g, '::')}] ${step.counts.new} new · ${step.counts.learn} learning · ${step.counts.due} due\n\n${show(sc.card.front)}\n`);
+      const t0 = Date.now();
+      const first = await ask('\n(Enter to show the answer, q to quit) ');
+      if (first === null || first === 'q') break;
+      process.stdout.write(`\n${show(sc.card.back)}\n\n`);
+      const now = Date.now();
+      const ivl = (r: ReviewRating) => formatInterval(sc.next[r] - now);
+      for (;;) {
+        const a = await ask(`1 Again (${ivl(1)})  2 Hard (${ivl(2)})  3 Good (${ivl(3)})  4 Easy (${ivl(4)})  u undo  q quit: `);
+        if (a === null || a === 'q') {
+          quit = true;
+          break;
+        }
+        if (a === 'u') {
+          const undone = await store.undo();
+          process.stdout.write(undone ? 'Undone.\n' : 'Nothing to undo.\n');
+          if (undone) done = Math.max(0, done - 1);
+          break;
+        }
+        const r = Number(a || '3');
+        if ([1, 2, 3, 4].includes(r)) {
+          await store.answer(sc.card.id, r as ReviewRating, Date.now() - t0);
+          done++;
+          break;
+        }
+      }
+    }
+    rl.close();
+    store.close();
   });
 
 program
