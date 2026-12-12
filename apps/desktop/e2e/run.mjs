@@ -715,6 +715,24 @@ await step('plugins: turning one off removes its commands', async () => {
   assert.equal(JSON.parse(read('.basalt/plugins.json')).enabled['e2e-probe'], undefined);
 });
 
+// Runs a command from the palette; if that fails, says what the window showed, and closes the palette
+// so that the next steps can still use it.
+const obsidianPalette = async (command) => {
+  try {
+    await palette(command);
+  } catch (err) {
+    const seen = await page.evaluate(() => ({
+      focus: `${document.activeElement?.tagName}.${document.activeElement?.className}`,
+      palette: document.querySelector('.palette-wrap input')?.value ?? null,
+      settings: !!document.querySelector('.settings'),
+      dialog: document.querySelector('.dialog')?.textContent?.slice(0, 120) ?? null,
+      toasts: [...document.querySelectorAll('.bs-toast')].map((t) => t.textContent?.slice(0, 120)),
+    }));
+    await page.keyboard.press('Escape');
+    throw new Error(`${String(err.message).split('\n')[0]} | seen: ${JSON.stringify(seen)}`);
+  }
+};
+
 await step('Obsidian plugins: settings, commands, editor, dialog and view through the API layer', async () => {
   await clearToasts();
   const dir = join(hive, '.basalt/plugins');
@@ -742,21 +760,22 @@ await step('Obsidian plugins: settings, commands, editor, dialog and view throug
   await options.locator('.setting-item-name', { hasText: 'Greeting' }).waitFor({ timeout: 10000 });
   await shot('25b-obsidian-settings');
   await page.keyboard.press('Escape');
+  await page.locator('.settings').waitFor({ state: 'detached' });
   await page.waitForSelector(`${frame}:not(.obsidian-shown)`, { state: 'attached' });
 
   await page.waitForFunction(() => /^sample(: Welcome| ready)$/.test(document.querySelector('.plugin-status[data-plugin="basalt-obsidian-sample"]')?.textContent ?? ''), null, { timeout: 10000 });
-  await palette('Obsidian sample: Say hello');
+  await obsidianPalette('Obsidian sample: Say hello');
   await page.getByText('Hello from the sample').waitFor({ timeout: 5000 });
 
   // An editor command changes the open note through Basalt's editor.
   await page.locator('.cm-content').click();
   await page.keyboard.press(`${mod}+End`);
-  await palette('Obsidian sample: Insert date');
+  await obsidianPalette('Obsidian sample: Insert date');
   await sleep(900);
   assert.match(read('Welcome.md'), /Saturday, 12 December 2026/);
 
   // A dialog covers the window; its button closes it.
-  await palette('Obsidian sample: Open dialog');
+  await obsidianPalette('Obsidian sample: Open dialog');
   await page.waitForSelector(`${frame}.obsidian-shown[data-layer="modal"]`);
   await options.locator('.sample-modal-text', { hasText: 'Hello from the sample' }).waitFor({ timeout: 5000 });
   await shot('25c-obsidian-dialog');
@@ -764,7 +783,7 @@ await step('Obsidian plugins: settings, commands, editor, dialog and view throug
   await page.waitForSelector(`${frame}:not(.obsidian-shown)`, { state: 'attached' });
 
   // A view opens in the right sidebar.
-  await palette('Obsidian sample: Open view');
+  await obsidianPalette('Obsidian sample: Open view');
   await showRight();
   await page.waitForSelector(`${frame}.obsidian-shown[data-layer="view"]`, { timeout: 10000 });
   await options.locator('.sample-view-list li').first().waitFor({ timeout: 10000 });

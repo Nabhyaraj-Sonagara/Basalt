@@ -447,6 +447,8 @@ function setMode(id: string, mode: string): void {
 }
 
 function hide(frame: HTMLIFrameElement): void {
+  // A hidden frame must not keep the keyboard, or Basalt's own shortcuts stop working.
+  if (document.activeElement === frame) frame.blur();
   frame.classList.remove('obsidian-shown');
   frame.style.cssText = '';
 }
