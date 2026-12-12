@@ -38,6 +38,8 @@ export function obsidianPage(scheme: string, id: string, hasStyles: boolean): st
     '<!doctype html><meta charset="utf-8">',
     `<link rel="stylesheet" href="${scheme}://sdk/obsidian.css">`,
     hasStyles ? `<link rel="stylesheet" href="${scheme}://${id}/styles.css">` : '',
+    // The scripts go in the body, so document.body exists when the shim and the plugin load.
+    '<body>',
     `<script src="${scheme}://sdk/obsidian.js"></script>`,
     `<script src="${scheme}://${id}/${MAIN_WRAPPED}"></script>`,
   ].join('');

@@ -129,6 +129,9 @@ describe('Obsidian plugins', () => {
     writeFileSync(join(dir, 'sample-plugin', SOURCE_FILE), '{}');
     const page = await (await pluginResponse(dir, 'basalt-plugin://sample-plugin/')).text();
     expect(page).toContain('basalt-plugin://sdk/obsidian.js');
+    // The scripts load after <body>, so document.body is not null when they run.
+    expect(page.indexOf('<body>')).toBeGreaterThan(-1);
+    expect(page.indexOf('<body>')).toBeLessThan(page.indexOf('basalt-plugin://sdk/obsidian.js'));
     expect(page).toContain('basalt-plugin://sample-plugin/styles.css');
     expect(page).toContain(`basalt-plugin://sample-plugin/${MAIN_WRAPPED}`);
     const wrapped = await (await pluginResponse(dir, `basalt-plugin://sample-plugin/${MAIN_WRAPPED}`)).text();
