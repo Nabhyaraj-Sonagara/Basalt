@@ -1,0 +1,9 @@
+{
+  "id": "basalt-obsidian-sample",
+  "name": "Obsidian sample",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "A small Obsidian-style plugin that Basalt uses to test its Obsidian plugin support.",
+  "author": "Basalt",
+  "isDesktopOnly": false
+}

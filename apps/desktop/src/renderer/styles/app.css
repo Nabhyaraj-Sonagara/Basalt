@@ -520,8 +520,18 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
 /* ---------- plugins ---------- */
 .plugin-host { position: fixed; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
 .plugin-host iframe { width: 0; height: 0; border: 0; }
+/* An Obsidian plugin's frame, placed over its settings or view slot, or over the window for a dialog. */
+.plugin-host iframe.obsidian-shown { position: fixed; visibility: visible; pointer-events: auto; background: transparent; z-index: 30; }
+.plugin-host iframe.obsidian-shown[data-layer='settings'] { z-index: 55; }
+.plugin-host iframe.obsidian-shown[data-layer='modal'] { z-index: 65; }
+.obsidian-slot { display: block; width: 100%; border-radius: var(--radius-sm); }
+.obsidian-slot.settings { height: min(480px, 55vh); border: 1px solid var(--line); }
+.obsidian-slot.view { flex: 1; min-height: 320px; }
+.obsidian-options { padding: 0 0 var(--space-3); }
+.plugin-more { display: flex; justify-content: center; padding: var(--space-2) 0; }
 .plugin-status { color: var(--ink-muted); }
-.plugin-panels { display: flex; flex-direction: column; gap: var(--space-3); }
+.plugin-panels { display: flex; flex-direction: column; gap: var(--space-3); flex: 1; min-height: 0; }
+.plugin-panel.obsidian-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .plugin-panel iframe { display: block; width: 100%; height: 260px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
 
 /* ---------- flashcards ---------- */
