@@ -115,6 +115,8 @@ export async function findReplace(store: ReviewStore, r: FindReplaceRequest): Pr
       store.refresh(path);
     }
   }
+  // Notes come in index order, which depends on how the disk lists files; sort for a stable answer.
+  result.notes.sort();
   return result;
 }
 
