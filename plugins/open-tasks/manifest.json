@@ -1,0 +1,9 @@
+{
+  "id": "open-tasks",
+  "name": "Open tasks",
+  "version": "1.0.0",
+  "description": "A panel that lists every unchecked task (- [ ]) in your hive, newest notes first. Click a task to open its note.",
+  "author": "Basalt",
+  "permissions": ["read"],
+  "panel": "panel.html"
+}

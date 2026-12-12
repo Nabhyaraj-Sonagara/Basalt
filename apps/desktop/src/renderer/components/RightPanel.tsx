@@ -11,6 +11,7 @@ import { useAppearance } from '../lib/appearance';
 import { api, errorToast, openPath } from '../lib/actions';
 import { activeTab, getState, noteTitle, setState, toast, useStore, type RightView } from '../lib/store';
 import { PLUGIN_SANDBOX, pluginUrl, registerPluginWindow } from '../lib/plugins';
+import { panelAllowed, useFeatures } from '../lib/features';
 
 function useActiveNotePath(): string | null {
   return useStore((s) => {
@@ -323,14 +324,15 @@ function PluginPanels() {
  * them on in Settings → Appearance, or when a command opens them. Card info and Plugins
  * show only when they have content.
  */
-export const PANELS: { id: RightView; icon: IconName; label: string; group: 'core' | 'extra' | 'auto' }[] = [
+export const PANELS: { id: RightView; icon: IconName; label: string; group: 'core' | 'extra' | 'auto' | 'feature' }[] = [
   { id: 'backlinks', icon: 'backlinks', label: 'Backlinks', group: 'core' },
   { id: 'outline', icon: 'note', label: 'Outline', group: 'core' },
   { id: 'outgoing', icon: 'wikilink', label: 'Outgoing links', group: 'core' },
   { id: 'properties', icon: 'tag', label: 'Properties', group: 'extra' },
   { id: 'comb', icon: 'comb', label: 'Comb', group: 'extra' },
   { id: 'related', icon: 'search', label: 'Related', group: 'extra' },
-  { id: 'assistant', icon: 'highlight', label: 'Assistant', group: 'extra' },
+  // Shown while the AI assistant is on (Settings → AI agent, or Settings → Plugins → Built-in).
+  { id: 'assistant', icon: 'highlight', label: 'Assistant', group: 'feature' },
   { id: 'card', icon: 'info', label: 'Card info', group: 'auto' },
   { id: 'plugins', icon: 'command', label: 'Plugins', group: 'auto' },
 ];
@@ -342,8 +344,11 @@ export function RightPanel() {
   const { hiddenPanels, extraPanels } = useAppearance();
   const hasPluginPanels = useStore((s) => s.plugins.some((p) => p.manifest?.panel && s.pluginsEnabled[p.manifest.id]));
   const hasCard = useStore((s) => !!s.focusCard);
+  useFeatures();
   const shown = (p: (typeof PANELS)[number]) => {
+    if (!panelAllowed(p.id)) return false;
     if (p.id === view) return true;
+    if (p.group === 'feature') return true;
     if (p.group === 'core') return !hiddenPanels.includes(p.id);
     if (p.group === 'extra') return extraPanels.includes(p.id);
     return p.id === 'plugins' ? hasPluginPanels : hasCard;

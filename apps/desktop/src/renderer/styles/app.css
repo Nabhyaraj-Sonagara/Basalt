@@ -59,6 +59,8 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
   color: var(--ink-muted); cursor: pointer;
 }
 .files-head-btn:hover, .sidebar-toggle:hover, .new-tab-btn:hover { background: var(--surface-hover); color: var(--ink); }
+.ask-ai-btn { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-muted); font: 600 12px/1 var(--font-sans); white-space: nowrap; cursor: pointer; }
+.ask-ai-btn:hover { background: var(--honey-soft); color: var(--honey-text); }
 .new-tab-btn { font-size: 18px; line-height: 1; }
 .status-flash { margin-right: auto; color: var(--ink); }
 .side-views { display: flex; gap: 2px; border-bottom: 1px solid var(--line); padding: 0 var(--space-1); }
@@ -386,6 +388,13 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
 .settings-nav button.on { background: var(--honey-soft); color: var(--honey-text); font-weight: 650; }
 .settings-body { position: relative; overflow: auto; padding: var(--space-8); }
 .settings-close { position: absolute; top: var(--space-3); right: var(--space-3); }
+/* Every settings group gets the same space above it, also when a wrapper (such as a provider card)
+   sits between two groups; the design system's rule only covers groups that are direct neighbours. */
+.settings-body > :not(.settings-close) + :is(.bs-settings, :has(> .bs-settings)) { margin-top: var(--space-8); }
+.settings-body > .plugin-tabs + .bs-settings { margin-top: var(--space-5); }
+.plugin-search { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-3) var(--space-4); }
+.plugin-search > :first-child { flex: 1; }
+.plugin-search + .bs-setting { border-top: 1px solid var(--line); }
 .hotkey-cell { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
 .agents-body { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
 .agents-body p { margin: var(--space-2) 0 0; font: var(--type-ui-strong); }

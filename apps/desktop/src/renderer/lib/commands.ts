@@ -33,6 +33,8 @@ import {
 } from './actions';
 import { editorFor } from '../components/Editor';
 import { activeTab, getState, setState, setTheme } from './store';
+import { AI_ACTIONS, askAssistant } from './assistant';
+import { commandAllowed } from './features';
 
 export interface Command {
   id: string;
@@ -119,10 +121,16 @@ export const COMMANDS: Command[] = [
   { id: 'outline', name: 'Show outline', icon: 'note', run: () => setState({ rightOpen: true, rightView: 'outline' }) },
   { id: 'properties', name: 'Show properties', icon: 'tag', run: () => setState({ rightOpen: true, rightView: 'properties' }) },
   { id: 'related', name: 'Show related notes', icon: 'wikilink', run: () => setState({ rightOpen: true, rightView: 'related' }) },
-  { id: 'assistant', name: 'Ask the assistant', icon: 'highlight', hotkey: 'Mod+J', run: () => {
-    setState({ rightOpen: true, rightView: 'assistant' });
-    setTimeout(() => document.querySelector<HTMLTextAreaElement>('.assistant-input textarea')?.focus(), 40);
-  } },
+  { id: 'assistant', name: 'Ask the assistant', icon: 'highlight', hotkey: 'Mod+J', run: () => askAssistant() },
+  ...AI_ACTIONS.map(
+    (a): Command => ({
+      id: a.id,
+      name: a.name,
+      icon: 'highlight',
+      when: () => hasNote() && !isMapNote() && (a.needs === 'note' || !!getState().selection.trim()),
+      run: () => askAssistant(a.prompt, { send: true }),
+    }),
+  ),
   { id: 'theme-comb', name: 'Use the Comb theme (light)', icon: 'settings', run: () => setTheme('comb') },
   { id: 'theme-basalt', name: 'Use the Basalt theme (dark)', icon: 'settings', run: () => setTheme('basalt') },
   { id: 'theme-toggle', name: 'Switch light and dark theme', icon: 'settings', run: () => setTheme(getState().theme === 'basalt' ? 'comb' : 'basalt') },
@@ -153,6 +161,12 @@ export const COMMANDS: Command[] = [
   { id: 'show-updates', name: 'Show updates', when: () => false, run: () => setState({ settingsOpen: 'about' }) },
   { id: 'close-hive', name: 'Close this hive', icon: 'folder', run: () => closeHive() },
 ];
+
+// A command of a built-in feature that is off (Settings → Plugins → Built-in) is hidden and its hotkey does nothing.
+for (const c of COMMANDS) {
+  const own = c.when;
+  c.when = () => commandAllowed(c.id) && (!own || own());
+}
 
 export function commandById(id: string): Command | undefined {
   return COMMANDS.find((c) => c.id === id);

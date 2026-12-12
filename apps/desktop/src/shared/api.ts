@@ -126,6 +126,22 @@ export interface PluginManifest {
   panel?: string;
 }
 
+/** A plugin in the marketplace (plugins/registry.json in the Basalt repository). */
+export interface CatalogEntry {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  author: string;
+  permissions: PluginPermission[];
+  /** Has a right-sidebar panel. */
+  panel: boolean;
+  tags: string[];
+  /** GitHub "owner/name" and folder that hold its source. */
+  repo: string;
+  path: string;
+}
+
 /** A folder in .basalt/plugins: its manifest, or why it can't load. */
 export interface PluginInfo {
   folder: string;
@@ -254,6 +270,8 @@ export interface BasaltApi {
     openTextFile(extensions: string[]): Promise<string | null>;
     popout(path: string): Promise<void>;
     setSpellcheck(on: boolean): Promise<void>;
+    /** Shows or hides the AI actions in the right-click menu of selected text. */
+    setAiMenu(on: boolean): Promise<void>;
     takePendingUri(): Promise<UriRequest | null>;
     onUri(cb: (u: UriRequest) => void): () => void;
     /** Menu bar and context-menu commands, by command id. */
@@ -318,6 +336,10 @@ export interface BasaltApi {
     install(): Promise<string | null>;
     remove(id: string): Promise<void>;
     reveal(): Promise<void>;
+    /** The marketplace's plugins (cached for 10 minutes unless `refresh`). */
+    catalog(refresh?: boolean): Promise<CatalogEntry[]>;
+    /** Downloads a marketplace plugin into this hive (checking every file's hash); resolves with its id. It starts off. */
+    installFromCatalog(id: string): Promise<string>;
   };
   connect: {
     status(): Promise<ConnectStatus[]>;

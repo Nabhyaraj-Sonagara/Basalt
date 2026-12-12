@@ -5,12 +5,17 @@ import { useSyncExternalStore } from 'react';
 
 export type Density = 'compact' | 'comfortable';
 export type LineWidth = 'narrow' | 'normal' | 'wide' | 'full';
+export type HeadingFont = 'bricolage' | 'hanken' | 'literata' | 'system' | 'mono' | 'note' | 'custom';
 
 export interface Appearance {
   /** Accent colour (hex); null keeps the theme's honey. */
   accent: string | null;
   uiFont: 'hanken' | 'system';
   editorFont: 'literata' | 'hanken' | 'system' | 'mono';
+  /** Font for headings, in notes and in the interface. Bricolage Grotesque by default. */
+  headingFont: HeadingFont;
+  /** With headingFont 'custom': the name of a font installed on this computer, such as "Georgia". */
+  headingFontName: string;
   editorSize: number;
   lineWidth: LineWidth;
   density: Density;
@@ -32,6 +37,8 @@ export const DEFAULT_APPEARANCE: Appearance = {
   accent: null,
   uiFont: 'hanken',
   editorFont: 'literata',
+  headingFont: 'bricolage',
+  headingFontName: '',
   editorSize: 17,
   lineWidth: 'normal',
   density: 'comfortable',
@@ -75,6 +82,8 @@ export function sanitize(input: unknown): Appearance {
     accent: typeof o.accent === 'string' && /^#[0-9a-f]{6}$/i.test(o.accent) ? o.accent : null,
     uiFont: oneOf(o.uiFont, ['hanken', 'system'] as const, d.uiFont),
     editorFont: oneOf(o.editorFont, ['literata', 'hanken', 'system', 'mono'] as const, d.editorFont),
+    headingFont: oneOf(o.headingFont, ['bricolage', 'hanken', 'literata', 'system', 'mono', 'note', 'custom'] as const, d.headingFont),
+    headingFontName: cleanFontName(o.headingFontName),
     editorSize: typeof o.editorSize === 'number' ? Math.min(24, Math.max(13, Math.round(o.editorSize))) : d.editorSize,
     lineWidth: oneOf(o.lineWidth, ['narrow', 'normal', 'wide', 'full'] as const, d.lineWidth),
     density: oneOf(o.density, ['compact', 'comfortable'] as const, d.density),
@@ -93,6 +102,31 @@ const FONT: Record<Appearance['editorFont'], string> = {
   system: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
   mono: 'var(--font-mono)',
 };
+/** A font name a person typed: letters, digits, spaces, dots, dashes and underscores only, so it can't break out of the CSS value. */
+export function cleanFontName(v: unknown): string {
+  return typeof v === 'string' ? v.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+}
+
+/** The CSS font stack for headings; null keeps the design system's Bricolage Grotesque. */
+export function headingFontStack(a: Pick<Appearance, 'headingFont' | 'headingFontName' | 'editorFont'>): string | null {
+  switch (a.headingFont) {
+    case 'bricolage':
+      return null;
+    case 'hanken':
+      return 'var(--font-sans)';
+    case 'literata':
+      return 'var(--font-serif)';
+    case 'system':
+      return FONT.system;
+    case 'mono':
+      return 'var(--font-mono)';
+    case 'note':
+      return FONT[a.editorFont];
+    case 'custom':
+      return a.headingFontName ? `"${a.headingFontName}", var(--font-sans)` : null;
+  }
+}
+
 const WIDTH: Record<LineWidth, string> = { narrow: '600px', normal: '680px', wide: '860px', full: 'none' };
 
 /** Applies the appearance to the document (CSS variables and data attributes). */
@@ -107,6 +141,7 @@ export function applyAppearance(a: Appearance = current): void {
     set('--focus', a.accent);
   } else for (const k of ['--honey', '--pollen', '--honey-soft', '--honey-text', '--focus']) set(k, null);
   set('--editor-font', FONT[a.editorFont]);
+  set('--font-display', headingFontStack(a));
   set('--editor-size', `${a.editorSize}px`);
   set('--editor-line', `${Math.round(a.editorSize * 1.65)}px`);
   set('--line-width', WIDTH[a.lineWidth]);

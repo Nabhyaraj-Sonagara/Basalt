@@ -9,6 +9,7 @@ import { getState, noteTitle, setState, toast, useStore } from '../lib/store';
 import { editorFor } from './Editor';
 import { HexRoller } from './HexRoller';
 import { splitThinking } from '../lib/thinking';
+import { AI_ACTIONS, currentTarget, onAsk, putAnswer, takeAsk, type AskTarget } from '../lib/assistant';
 
 interface Msg {
   role: 'user' | 'assistant';
@@ -16,6 +17,8 @@ interface Msg {
   sources?: string[];
   error?: string;
   pending?: boolean;
+  /** The note text the request was about, so the answer can replace the selection. */
+  target?: AskTarget;
 }
 
 // The conversation lives outside React so it survives switching panels.
@@ -64,9 +67,18 @@ function AssistantMessage({ m, notePath }: { m: Msg; notePath: string | null }) 
   useEffect(() => {
     if (ref.current) ref.current.innerHTML = renderNoteHtml(text, notePath ?? '');
   }, [text, notePath]);
-  const blocks = m.pending ? [] : markdownBlocks(text);
+  const fenced = m.pending ? [] : markdownBlocks(text);
+  // A plain answer (no ```markdown block) can be put in the note as it is.
+  const blocks = fenced.length || m.pending || m.error || !text.trim() ? fenced : [text.trim()];
   const waiting = !!m.pending && (!text.trim() || thinking);
+  const canReplace = !!m.target?.text && m.target.path === notePath;
+  const replace = (b: string) => {
+    const r = putAnswer(b, m.target, 'replace');
+    if (r === 'moved') toast({ tone: 'danger', title: "The selected text changed, so it wasn't replaced", body: 'Use Insert into note instead.' });
+    else if (r === 'no-editor') toast({ tone: 'danger', title: 'Open the note to replace the text' });
+  };
   const insert = (text: string) => {
+    if (m.target && m.target.path === notePath && putAnswer(text, m.target, 'insert') === 'done') return;
     const tab = getState().panes.flatMap((p) => p.tabs).find((t) => t.path === notePath && t.kind === 'note');
     const view = tab ? editorFor(tab.id) : undefined;
     if (view) {
@@ -96,7 +108,12 @@ function AssistantMessage({ m, notePath }: { m: Msg; notePath: string | null }) 
       {m.error ? <div className="msg-error">{m.error}</div> : null}
       {blocks.map((b, i) => (
         <div key={i} className="msg-actions">
-          <span className="muted">Draft {blocks.length > 1 ? i + 1 : ''}</span>
+          <span className="muted">{fenced.length ? `Draft ${blocks.length > 1 ? i + 1 : ''}` : 'Answer'}</span>
+          {canReplace ? (
+            <Button size="sm" variant="primary" onClick={() => replace(b)}>
+              Replace selection
+            </Button>
+          ) : null}
           {notePath ? (
             <Button size="sm" variant="secondary" onClick={() => insert(b)}>
               Insert into note
@@ -138,10 +155,21 @@ export function Assistant({ notePath }: { notePath: string | null }) {
   const [useHive, setUseHive] = useState(true);
   const scroller = useRef<HTMLDivElement>(null);
 
+  const sendRef = useRef<((text?: string) => Promise<void>) | null>(null);
+  const [, bump] = useState(0);
   useEffect(() => {
     listen();
     void api().ai.settings().then(setAiSettings);
+    return onAsk(() => bump((n) => n + 1));
   }, []);
+  // A request from the Ask AI button, a command or the right-click menu (see lib/assistant.ts).
+  useEffect(() => {
+    if (!settings || !usableProviders(settings).length || !sendRef.current) return;
+    const ask = takeAsk();
+    if (!ask) return;
+    if (ask.send) void sendRef.current(ask.prompt);
+    else if (ask.prompt) setInput(ask.prompt);
+  });
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
   }, [msgs]);
@@ -168,12 +196,13 @@ export function Assistant({ notePath }: { notePath: string | null }) {
   const current = chatProviders.find((p) => p.id === providerId);
   const streaming = msgs.some((m) => m.pending);
 
-  const send = async () => {
-    const text = input.trim();
-    if (!text || streaming) return;
+  const send = async (asked?: string) => {
+    const text = (asked ?? input).trim();
+    if (!text || messages.some((m) => m.pending)) return;
     setInput('');
-    const history = [...msgs.filter((m) => !m.error), { role: 'user' as const, content: text }];
-    setMessages([...history, { role: 'assistant', content: '', pending: true }]);
+    const history = [...messages.filter((m) => !m.error), { role: 'user' as const, content: text }];
+    const target = useNote ? currentTarget(notePath) : undefined;
+    setMessages([...history, { role: 'assistant', content: '', pending: true, target }]);
     const id = `c${Date.now()}`;
     streamingId = id;
     try {
@@ -187,6 +216,7 @@ export function Assistant({ notePath }: { notePath: string | null }) {
       errorToast('The assistant could not start', err);
     }
   };
+  sendRef.current = send;
 
   return (
     <div className="assistant">
@@ -205,12 +235,19 @@ export function Assistant({ notePath }: { notePath: string | null }) {
       <div className="assistant-msgs" ref={scroller} aria-live="polite">
         {!msgs.length ? (
           <div className="assistant-hints">
-            <p className="muted">Ask about this note or your whole hive. Answers link the notes they use.</p>
-            {['Summarise this note in five bullets', 'What links should this note have?', 'Draft a follow-up note with next steps'].map((s) => (
-              <button key={s} className="hint" onClick={() => setInput(s)}>
-                {s}
-              </button>
-            ))}
+            <p className="muted">
+              {notePath ? 'Ask about this note or your whole hive, or pick an action. Answers link the notes they use, and drafts can go straight into the note.' : 'Ask about your whole hive. Open a note to use the note actions.'}
+            </p>
+            {notePath
+              ? AI_ACTIONS.filter((a) => a.needs === 'note' || selection.trim()).map((a) => (
+                  <button key={a.id} className="hint" onClick={() => void send(a.prompt)}>
+                    {a.name.replace(/^AI: /, '')}
+                  </button>
+                ))
+              : null}
+            <button className="hint" onClick={() => setInput('Draft a follow-up note with next steps')}>
+              Draft a follow-up note with next steps
+            </button>
           </div>
         ) : null}
         {msgs.map((m, i) => (m.role === 'user' ? <div key={i} className="msg msg-user">{m.content}</div> : <AssistantMessage key={i} m={m} notePath={notePath} />))}

@@ -94,6 +94,7 @@ export function editableContextMenu(
   wc: Electron.WebContents,
   params: Electron.ContextMenuParams,
   command: (id: string) => void,
+  opts: { ai?: boolean } = {},
 ): void {
   if (!params.isEditable) return;
   const items: MenuItemConstructorOptions[] = [];
@@ -107,6 +108,15 @@ export function editableContextMenu(
   // Only the note editor offers note commands.
   if (params.formControlType === 'none' && params.selectionText.trim()) {
     items.push({ type: 'separator' }, { label: 'Extract Selection to New Note', click: () => command('extract') });
+    // The AI assistant's actions on the selected text, when the assistant is on.
+    if (opts.ai) {
+      items.push(
+        { type: 'separator' },
+        { label: 'Ask AI About Selection', click: () => command('assistant') },
+        { label: 'Improve Writing with AI', click: () => command('ai-improve') },
+        { label: 'Explain with AI', click: () => command('ai-explain') },
+      );
+    }
   }
   Menu.buildFromTemplate(items).popup();
 }

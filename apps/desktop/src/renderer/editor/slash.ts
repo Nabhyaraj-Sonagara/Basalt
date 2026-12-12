@@ -1,6 +1,8 @@
 import { startCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import type { EditorView } from '@codemirror/view';
 import { getState, setState } from '../lib/store';
+import { askAssistant } from '../lib/assistant';
+import { featureOn } from '../lib/features';
 
 interface SlashItem {
   label: string;
@@ -10,6 +12,8 @@ interface SlashItem {
   /** Inserted at the start of a line (adds a line break if the line isn't empty). */
   block?: boolean;
   run?: (view: EditorView, from: number, to: number) => void;
+  /** Only offered when this returns true. */
+  when?: () => boolean;
 }
 
 const today = () => {
@@ -49,6 +53,15 @@ const ITEMS: SlashItem[] = [
     },
   },
   { label: "Today's date", detail: today(), insert: '' },
+  {
+    label: 'Ask AI',
+    detail: 'assistant',
+    when: () => featureOn('assistant'),
+    run: (view, from, to) => {
+      view.dispatch({ changes: { from, to, insert: '' } });
+      askAssistant();
+    },
+  },
 ];
 
 function apply(item: SlashItem) {
@@ -73,7 +86,7 @@ export function slashCompletions(ctx: CompletionContext): CompletionResult | nul
   const from = ctx.pos - m[1].length - 1;
   return {
     from,
-    options: ITEMS.map((item) => ({ label: '/' + item.label, displayLabel: item.label, detail: item.detail, type: 'keyword', apply: apply(item) })),
+    options: ITEMS.filter((item) => !item.when || item.when()).map((item) => ({ label: '/' + item.label, displayLabel: item.label, detail: item.detail, type: 'keyword', apply: apply(item) })),
     validFor: /^\/[\p{L}\p{N} ']*$/u,
   };
 }

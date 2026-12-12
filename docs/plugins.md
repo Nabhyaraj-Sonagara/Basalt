@@ -60,3 +60,25 @@ Plugins run in sandboxed frames with **no internet access** and no access to Bas
 | `cards.onSchedule(fn)` | write | Lets the plugin decide when cards come back. After each answer `fn({ card, deck, rating, state, reps, lapses, due, next })` is called, where `due` is when Basalt would show the card again (epoch ms) and `next` gives that time for each answer; return a later time (a number or a `Date`) to use it instead, or nothing to keep Basalt's. Basalt waits at most 2 seconds; the first plugin to answer wins. |
 
 Paths are relative to the hive, like `Projects/Plan.md` (`.md` is added if there's no extension).
+
+## The plugin marketplace
+
+Settings → Plugins has three tabs:
+
+- **Installed**: the plugins in this hive's `.basalt/plugins` folder. Turn each on or off, or remove it.
+- **Browse**: plugins from the list in this repository, [`plugins/registry.json`](../plugins/registry.json). Install copies a plugin into `.basalt/plugins`. It starts off, and Basalt asks before it turns it on. When the list has a newer version of a plugin you have, the button says **Update to vX**.
+- **Built-in**: parts of Basalt that you can turn off for this hive, such as the AI assistant, flashcards, daily notes, Comb view, canvas and sync. A feature that is off hides its commands, panels and settings page. Your notes stay as they are. The hive keeps this choice in `.basalt/features.json`.
+
+### How installs are checked
+
+The list gives each plugin's GitHub repository, branch and folder, and the SHA-256 of every file. Basalt downloads the files only from `raw.githubusercontent.com` and refuses a plugin when any file doesn't match its hash, when the manifest's id or version doesn't match the list, or when a file type isn't one a plugin can use. A failed install leaves the installed version as it was.
+
+### Adding a plugin to the list
+
+1. Put the plugin folder under `plugins/<id>` (with `manifest.json` and `main.js`, and a panel if it has one).
+2. Add its folder and tags to `SOURCES` in `scripts/build-plugin-registry.mjs`.
+3. Run `npm run plugins:registry` and commit the folder and `plugins/registry.json` together. A test fails when the list and the folders don't agree.
+
+The app reads the list from the `main` branch, so a plugin shows in Browse after the change is merged.
+
+To try a list before it's pushed, start Basalt with `BASALT_PLUGIN_REGISTRY` set to the path of a local `registry.json`. Basalt then installs the files from the folders next to it.

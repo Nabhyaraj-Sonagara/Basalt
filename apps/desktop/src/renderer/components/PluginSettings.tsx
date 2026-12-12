@@ -1,8 +1,10 @@
-import { Button, SettingRow, SettingsGroup, Toggle } from '@basalt/ui';
-import type { PluginInfo } from '../../shared/api';
+import { Button, SearchField, SettingRow, SettingsGroup, Toggle } from '@basalt/ui';
+import { useEffect, useState } from 'react';
+import type { CatalogEntry, PluginInfo } from '../../shared/api';
 import { api, errorToast } from '../lib/actions';
+import { FEATURES, setFeatureOn, useFeatures } from '../lib/features';
 import { PERMISSION_TEXT, loadPlugins, missingPermissions, removePlugin, setPluginEnabled } from '../lib/plugins';
-import { setState, toast, useStore } from '../lib/store';
+import { getState, setState, toast, useStore } from '../lib/store';
 
 function describe(p: PluginInfo): string {
   const m = p.manifest!;
@@ -33,7 +35,150 @@ function confirmEnable(p: PluginInfo): void {
   });
 }
 
+type Tab = 'installed' | 'browse' | 'built-in';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'installed', label: 'Installed' },
+  { id: 'browse', label: 'Browse' },
+  { id: 'built-in', label: 'Built-in' },
+];
+
 export function PluginSettings() {
+  const [tab, setTab] = useState<Tab>('installed');
+  return (
+    <>
+      <div className="seg plugin-tabs" role="tablist" aria-label="Plugins">
+        {TABS.map((t) => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'installed' ? <InstalledPlugins onBrowse={() => setTab('browse')} /> : tab === 'browse' ? <BrowsePlugins /> : <BuiltInFeatures />}
+    </>
+  );
+}
+
+/** Compares dotted versions ("1.10.0" > "1.9.2"); text parts compare as text. */
+export function newerVersion(a: string, b: string): boolean {
+  const pa = a.split(/[.-]/);
+  const pb = b.split(/[.-]/);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] ?? '0';
+    const y = pb[i] ?? '0';
+    const nx = Number(x);
+    const ny = Number(y);
+    const c = Number.isFinite(nx) && Number.isFinite(ny) ? nx - ny : x.localeCompare(y);
+    if (c) return c > 0;
+  }
+  return false;
+}
+
+function BrowsePlugins() {
+  const plugins = useStore((s) => s.plugins);
+  const enabled = useStore((s) => s.pluginsEnabled);
+  const [list, setList] = useState<CatalogEntry[] | null>(null);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [busy, setBusy] = useState('');
+  const load = (refresh = false) => {
+    setError('');
+    api()
+      .plugins.catalog(refresh)
+      .then(setList)
+      .catch((err) => setError(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err)));
+  };
+  useEffect(() => load(), []);
+  const installed = new Map(plugins.filter((p) => p.manifest).map((p) => [p.manifest!.id, p]));
+  const q = query.trim().toLowerCase();
+  const shown = (list ?? []).filter((e) => !q || [e.name, e.description, e.author, ...e.tags].join(' ').toLowerCase().includes(q));
+
+  const install = async (e: CatalogEntry, update: boolean) => {
+    setBusy(e.id);
+    try {
+      await api().plugins.installFromCatalog(e.id);
+      await loadPlugins();
+      const p = getState().plugins.find((x) => x.manifest?.id === e.id);
+      if (update) toast({ tone: 'success', title: `${e.name} is updated to v${e.version}` });
+      else if (p) confirmEnable(p);
+      else toast({ tone: 'success', title: `${e.name} is installed`, body: 'Turn it on in Installed.' });
+    } catch (err) {
+      errorToast(`Couldn't install ${e.name}`, err);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <SettingsGroup
+      title="Browse plugins"
+      description="Plugins from the Basalt plugin list on GitHub. Basalt checks every file of a plugin against the list before it installs it. A plugin starts off, and you choose what it can touch when you turn it on."
+    >
+      <div className="plugin-search">
+        <SearchField placeholder="Search plugins" value={query} onChange={(e) => setQuery(e.target.value)} shortcut={null} />
+        <Button size="sm" variant="quiet" onClick={() => load(true)}>
+          Refresh
+        </Button>
+      </div>
+      {error ? (
+        <SettingRow label="Couldn't load the plugin list" description={error}>
+          <Button size="sm" variant="secondary" onClick={() => load(true)}>
+            Try again
+          </Button>
+        </SettingRow>
+      ) : !list ? (
+        <SettingRow label="Loading the plugin list…" />
+      ) : shown.length ? (
+        shown.map((e) => {
+          const have = installed.get(e.id);
+          const haveVersion = have?.manifest?.version ?? '';
+          const update = !!have && newerVersion(e.version, haveVersion);
+          const can = e.permissions.length ? `Asks to ${e.permissions.map((x) => PERMISSION_TEXT[x].toLowerCase()).join(' and ')}.` : 'Needs no access to your notes.';
+          return (
+            <SettingRow
+              key={e.id}
+              label={e.name}
+              description={[e.description, `v${e.version}${e.author ? ` by ${e.author}` : ''}${e.panel ? ', with a panel' : ''}. ${can}`].filter(Boolean).join(' ')}
+            >
+              {have && !update ? (
+                <Button size="sm" variant="quiet" disabled>
+                  {enabled[e.id] ? 'Installed, on' : 'Installed'}
+                </Button>
+              ) : (
+                <Button size="sm" variant={update ? 'secondary' : 'primary'} disabled={!!busy} onClick={() => void install(e, update)}>
+                  {busy === e.id ? 'Installing…' : update ? `Update to v${e.version}` : 'Install'}
+                </Button>
+              )}
+            </SettingRow>
+          );
+        })
+      ) : (
+        <SettingRow label={q ? 'No plugins match your search' : 'The plugin list is empty'} />
+      )}
+    </SettingsGroup>
+  );
+}
+
+function BuiltInFeatures() {
+  const on = useFeatures();
+  return (
+    <SettingsGroup
+      title="Built-in features"
+      description="Parts of Basalt you can turn off to keep the app simple. A feature that is off hides its commands, panels and settings in this hive. Your notes and files stay as they are."
+    >
+      {FEATURES.map((f) => (
+        <SettingRow key={f.id} label={f.name} description={f.description}>
+          <Toggle
+            label={`Turn ${f.name} on or off`}
+            checked={on(f.id)}
+            onChange={(next) => void setFeatureOn(f.id, next).catch((err) => errorToast(`Couldn't change ${f.name}`, err))}
+          />
+        </SettingRow>
+      ))}
+    </SettingsGroup>
+  );
+}
+
+function InstalledPlugins({ onBrowse }: { onBrowse: () => void }) {
   const plugins = useStore((s) => s.plugins);
   const enabled = useStore((s) => s.pluginsEnabled);
   return (
@@ -74,7 +219,11 @@ export function PluginSettings() {
             ),
           )
         ) : (
-          <SettingRow label="No plugins yet" description="Install one from a folder, or ask your AI agent to write one (see docs/plugins.md)." />
+          <SettingRow label="No plugins yet" description="Find one in Browse, install one from a folder, or ask your AI agent to write one (see docs/plugins.md).">
+            <Button size="sm" variant="secondary" onClick={onBrowse}>
+              Browse plugins
+            </Button>
+          </SettingRow>
         )}
       </SettingsGroup>
       <SettingsGroup title="Manage">

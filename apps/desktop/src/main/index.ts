@@ -1,6 +1,6 @@
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, screen, session, shell } from 'electron';
 import { existsSync, promises as fs } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { CONFIG_DIR, Hive, ReviewStore, backupReviewData, checkMedia, deckOf, duplicatesOf, emptyCards, exportApkg, exportCsv, findDuplicates, findReplace, importAnkiFile, parseBasaltUri, safeRelPath, type CustomStudy, type FlagNumber, type HiveEvent, type ReviewRating, type StatsRange, type StudySession } from '@basalt/core';
@@ -31,6 +31,8 @@ import { NO_KEYCHAIN_HINT, keychainAvailable, sameEndpoint, writePrivateFile } f
 import { detectLocalModels, signInWithOpenRouter } from './openrouter';
 import { PAGE_CSP, PAGE_SCHEME, pageResponse } from './pages';
 import { PLUGIN_CSP, PLUGIN_SCHEME, listPlugins, parseManifest, pluginResponse } from './plugins';
+import { logLine, withTimeout } from './log';
+import { REGISTRY_URL, installEntry, loadRegistry, type Fetcher, type RegistryEntry } from './marketplace';
 
 const isDev = !!process.env.ELECTRON_RENDERER_URL;
 const here = import.meta.dirname;
@@ -418,6 +420,10 @@ function trustedSender(e: Electron.IpcMainInvokeEvent): boolean {
 
 const pluginsDir = () => join(requireHive().root, CONFIG_DIR, 'plugins');
 
+let catalog: { at: number; list: RegistryEntry[] } | null = null;
+const registrySource = () => process.env.BASALT_PLUGIN_REGISTRY || REGISTRY_URL;
+const fetchRaw: Fetcher = (url) => net.fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
+
 function handle(channel: string, fn: (this: Electron.IpcMainInvokeEvent, ...args: any[]) => unknown) {
   ipcMain.handle(channel, async (e, ...args) => {
     if (!trustedSender(e)) throw new Error(`Blocked ${channel} from an untrusted frame`);
@@ -458,6 +464,9 @@ function handleUrl(url: string) {
   }
 }
 
+/** Whether the right-click menu offers the AI assistant's actions (the renderer turns this off with the assistant). */
+let aiMenu = true;
+
 /** True once startup has opened the first window; after that, a launch with no window open makes one. */
 let windowsReady = false;
 
@@ -468,8 +477,22 @@ function showMainWindow() {
     return;
   }
   if (win.isMinimized()) win.restore();
+  keepOnScreen(win);
   win.show();
   win.focus();
+  if (process.platform === 'darwin') app.focus({ steal: true });
+}
+
+/** Moves a window back to the middle of the nearest screen if no part of its title bar can be seen. */
+function keepOnScreen(w: BrowserWindow) {
+  try {
+    const b = w.getBounds();
+    const area = screen.getDisplayMatching(b).workArea;
+    const titleVisible = b.x + b.width > area.x + 40 && b.x < area.x + area.width - 40 && b.y >= area.y - 10 && b.y < area.y + area.height - 40;
+    if (!titleVisible) w.center();
+  } catch {
+    /* no screen information yet */
+  }
 }
 
 const uriArg = (argv: string[]) => argv.find((a) => /^basalt:/i.test(a));
@@ -482,12 +505,15 @@ function sendCommand(id: string) {
 /** Closes the open hive, if any. Never throws: a hive that fails to close is still let go. */
 async function closeCurrentHive() {
   closePopouts();
+  // Take both before the first await: a new window can open another hive while this one closes,
+  // and its flashcard store must not be closed by mistake.
   const h = hive;
+  const r = review;
   hive = null;
+  review = null;
   try {
     await sync.attach(null);
-    review?.close();
-    review = null;
+    r?.close();
     await h?.close();
   } catch (err) {
     console.error('Closing the hive failed', err);
@@ -518,7 +544,25 @@ function registerIpc() {
   handle('app:openExternal', (url: string) => {
     if (/^(https?|mailto):/i.test(url)) return shell.openExternal(url);
   });
+  handle('app:setAiMenu', (on: boolean) => {
+    aiMenu = on === true;
+  });
   handle('plugins:list', () => listPlugins(pluginsDir()));
+  // The marketplace (see marketplace.ts). BASALT_PLUGIN_REGISTRY may point at a local registry.json
+  // (the repository's plugins/registry.json), for tests and for trying plugins before they're pushed.
+  handle('plugins:catalog', async (refresh?: boolean) => {
+    if (!refresh && catalog && Date.now() - catalog.at < 10 * 60_000) return catalog.list;
+    const list = await loadRegistry(fetchRaw, registrySource());
+    catalog = { at: Date.now(), list };
+    return list;
+  });
+  handle('plugins:installFromCatalog', async (id: string) => {
+    const source = registrySource();
+    const list = catalog?.list ?? (await loadRegistry(fetchRaw, source));
+    const entry = list.find((e) => e.id === String(id));
+    if (!entry) throw new Error('That plugin is no longer in the plugin list.');
+    return installEntry(pluginsDir(), entry, fetchRaw, /^https:\/\//.test(source) ? undefined : dirname(dirname(resolve(source))));
+  });
   handle('plugins:reveal', async () => {
     await fs.mkdir(pluginsDir(), { recursive: true });
     await shell.openPath(pluginsDir());
@@ -909,24 +953,32 @@ function createWindow(popout?: string) {
       closePopouts();
     });
   }
-  w.once('ready-to-show', () => w.show());
   // Never leave a window hidden: if the page is slow, fails to load or crashes, show it anyway
   // (and reload a crashed page) so there's always something to click.
-  const reveal = () => {
-    if (!w.isDestroyed() && !w.isVisible()) w.show();
+  const reveal = (why: string) => {
+    if (w.isDestroyed() || w.isVisible()) return;
+    if (why !== 'ready') logLine(`Showing the window early (${why})`);
+    keepOnScreen(w);
+    w.show();
+    if (!popout && process.platform === 'darwin') app.focus({ steal: true });
   };
-  const fallback = setTimeout(reveal, 4000);
+  w.once('ready-to-show', () => reveal('ready'));
+  w.webContents.once('did-finish-load', () => reveal('ready'));
+  const fallback = setTimeout(() => reveal('the page took more than 2.5 s to draw'), 2500);
   w.once('show', () => clearTimeout(fallback));
   w.on('closed', () => clearTimeout(fallback));
-  w.webContents.on('did-fail-load', (_e, _code, _desc, _url, isMainFrame) => {
-    if (isMainFrame) reveal();
+  w.webContents.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
+    if (!isMainFrame) return;
+    logLine(`The window's page failed to load (${code} ${desc})`);
+    reveal('the page failed to load');
   });
   w.webContents.on('render-process-gone', (_e, details) => {
-    console.error('Renderer gone', details.reason);
+    logLine(`The window's page stopped (${details.reason})`);
     if (w.isDestroyed() || details.reason === 'clean-exit') return;
-    reveal();
+    reveal('the page stopped');
     w.webContents.reload();
   });
+  w.on('unresponsive', () => logLine('The window stopped responding'));
   w.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
@@ -942,7 +994,7 @@ function createWindow(popout?: string) {
     e.preventDefault();
     if (/^https?:/i.test(url)) void shell.openExternal(url);
   });
-  w.webContents.on('context-menu', (_e, params) => editableContextMenu(w.webContents, params, (id) => w.webContents.send('app:command', id)));
+  w.webContents.on('context-menu', (_e, params) => editableContextMenu(w.webContents, params, (id) => w.webContents.send('app:command', id), { ai: aiMenu }));
   const hash = popout ? `popout=${encodeURIComponent(popout)}` : undefined;
   if (isDev) void w.loadURL(process.env.ELECTRON_RENDERER_URL! + (hash ? `#${hash}` : ''));
   else void w.loadFile(join(here, '../renderer/index.html'), hash ? { hash } : undefined);
@@ -966,6 +1018,12 @@ if (MCP_MODE) {
     // Launching again while running (for example after the last window closed) shows a window.
     else if (windowsReady) showMainWindow();
   });
+  // Clicking the Dock icon, or opening Basalt again from Finder or Spotlight, while it runs.
+  // Registered now (not after startup) so that a click during a slow start is not lost, and it
+  // also brings back a window that exists but is hidden or minimised.
+  app.on('activate', (_e, hasVisibleWindows) => {
+    if (windowsReady && !hasVisibleWindows) showMainWindow();
+  });
   // macOS delivers links here, including the one that launched the app.
   app.on('open-url', (e, url) => {
     e.preventDefault();
@@ -980,7 +1038,7 @@ if (MCP_MODE) {
       await startup();
     } catch (err) {
       // Whatever went wrong, still open a window so there's a way in.
-      console.error('Startup failed', err);
+      logLine('Startup failed', err);
     }
     stateLoaded = true;
     const launchUrl = uriArg(process.argv);
@@ -988,13 +1046,12 @@ if (MCP_MODE) {
     createWindow();
     windowsReady = true;
     void initUpdater((s) => broadcast('app:update', s));
-    app.on('activate', () => {
-      if (!win || win.isDestroyed()) showMainWindow();
-    });
   });
 
   async function startup() {
-    await Promise.all([loadState(), loadAi(), sync.load()]);
+    // Saved settings load first, but a slow disk or a stuck keychain must not keep the window from
+    // opening: after 5 seconds Basalt goes on with what it has.
+    await withTimeout(Promise.all([loadState(), loadAi(), sync.load()]).then(() => undefined), 5000, 'Loading saved settings', undefined);
     app.setAboutPanelOptions({ applicationName: 'Basalt', applicationVersion: app.getVersion(), website: 'https://nabhyaraj-sonagara.github.io/Basalt/' });
     session.defaultSession.setSpellCheckerEnabled(false);
 
