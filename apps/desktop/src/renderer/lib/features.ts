@@ -23,7 +23,7 @@ export const FEATURES: Feature[] = [
   {
     id: 'assistant',
     name: 'AI assistant',
-    description: 'Ask about a note or the whole hive, and summarise, improve, explain or continue text with the model you connect. Adds the Ask AI button, the Assistant panel and right-click actions on selected text.',
+    description: 'Ask about a note or the whole hive, and summarise, improve, explain or continue text with the model you connect. Adds the Assistant panel (⌘J or Ctrl+J), /Ask AI and right-click actions on selected text.',
     icon: 'highlight',
     commands: ['assistant', 'ai-summarise', 'ai-improve', 'ai-explain', 'ai-continue', 'ai-links', 'illustrate', 'illustrate-note', 'cards-generate'],
     panels: ['assistant'],

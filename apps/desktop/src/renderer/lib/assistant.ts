@@ -1,4 +1,4 @@
-// Ways to use the AI assistant on the open note: the Ask AI button, quick actions (summarise,
+// Ways to use the AI assistant on the open note: Mod+J, /Ask AI, quick actions (summarise,
 // improve, explain, continue, suggest links) and right-click actions on selected text. Each one
 // opens the Assistant panel; quick actions also send their request at once.
 import { editorFor } from '../components/Editor';
