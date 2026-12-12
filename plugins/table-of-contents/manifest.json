@@ -1,0 +1,8 @@
+{
+  "id": "table-of-contents",
+  "name": "Table of contents",
+  "version": "1.0.0",
+  "description": "Adds an Insert table of contents command that writes a linked list of the open note's headings at the cursor.",
+  "author": "Basalt",
+  "permissions": ["read", "write"]
+}

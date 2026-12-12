@@ -1,0 +1,97 @@
+{
+  "basaltRegistry": 1,
+  "plugins": [
+    {
+      "id": "open-tasks",
+      "name": "Open tasks",
+      "version": "1.0.0",
+      "description": "A panel that lists every unchecked task (- [ ]) in your hive, newest notes first. Click a task to open its note.",
+      "author": "Basalt",
+      "permissions": [
+        "read"
+      ],
+      "panel": true,
+      "tags": [
+        "tasks",
+        "panel"
+      ],
+      "repo": "Nabhyaraj-Sonagara/Basalt",
+      "ref": "main",
+      "path": "plugins/open-tasks",
+      "files": {
+        "main.js": "8877bbba2e24209859c1312a0be11de5f372e54143565869033266c79e31ff80",
+        "manifest.json": "cafe0cb7b5c3cbca9a891a32cfaa68338bc1dc9ffd4b595cce4b554f29d5d4b4",
+        "panel.html": "80f37111af639a1a52719c6f59d41c0a8f30307e7ce7559ba1edba415aabe9c7"
+      }
+    },
+    {
+      "id": "reading-time",
+      "name": "Reading time",
+      "version": "1.0.0",
+      "description": "Shows how long the open note takes to read, and its word count, in the status bar.",
+      "author": "Basalt",
+      "permissions": [
+        "read"
+      ],
+      "panel": false,
+      "tags": [
+        "writing",
+        "status bar"
+      ],
+      "repo": "Nabhyaraj-Sonagara/Basalt",
+      "ref": "main",
+      "path": "plugins/reading-time",
+      "files": {
+        "main.js": "998081e574e160338e0b508ab1781bfe09b120aec019c6c512b76caa4abfcab1",
+        "manifest.json": "1dc995d875b83148d2f77c643f03a311a6907ad8228d78b520357f172448c82e"
+      }
+    },
+    {
+      "id": "table-of-contents",
+      "name": "Table of contents",
+      "version": "1.0.0",
+      "description": "Adds an Insert table of contents command that writes a linked list of the open note's headings at the cursor.",
+      "author": "Basalt",
+      "permissions": [
+        "read",
+        "write"
+      ],
+      "panel": false,
+      "tags": [
+        "writing",
+        "command"
+      ],
+      "repo": "Nabhyaraj-Sonagara/Basalt",
+      "ref": "main",
+      "path": "plugins/table-of-contents",
+      "files": {
+        "main.js": "9eccc1cf057d0dbd3666205089b6aa21005abe293e4ac9b90d04f6bd83913aa3",
+        "manifest.json": "783f9f70ce40584a60c3e063efb1b4e0c50d637bfc49dc4b391dd36baadc32a5"
+      }
+    },
+    {
+      "id": "word-goal",
+      "name": "Word goal",
+      "version": "1.0.0",
+      "description": "Shows progress toward a word goal in the status bar, adds an Insert timestamp command, and lists your longest notes in a panel.",
+      "author": "Basalt",
+      "permissions": [
+        "read",
+        "write"
+      ],
+      "panel": true,
+      "tags": [
+        "writing",
+        "panel"
+      ],
+      "repo": "Nabhyaraj-Sonagara/Basalt",
+      "ref": "main",
+      "path": "examples/plugins/word-goal",
+      "files": {
+        "main.js": "0d99fd8603fd13533f7c2bd3eac58048f9c19428a1b15933f937b912133803c8",
+        "manifest.json": "77fc1c86411db70e3a37587c7fac9a4c82f2f244c5f5cf65ea75582d838d40db",
+        "panel.html": "679b2708b1ab68a23b71ac651d60a9d7f04ffe9119abf290aa97d0a404bb189b"
+      }
+    }
+  ]
+}

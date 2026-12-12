@@ -2,7 +2,8 @@
 // Settings → Connect with MCP: use the AI app you already have (Claude Desktop, Claude Code, Codex)
 // on this hive instead, with no API key.
 import { useEffect, useRef, useState } from 'react';
-import { Button, Icon, Select, SettingRow, SettingsGroup } from '@basalt/ui';
+import { Button, Icon, Select, SettingRow, SettingsGroup, Toggle } from '@basalt/ui';
+import { setFeatureOn, useFeatures } from '../lib/features';
 import type { AiSettings, ClaudeConsoleStatus, LocalModels, ProviderSettings } from '../../shared/api';
 import { api, errorToast } from '../lib/actions';
 import { setAiSettings, usableProviders, useAiSettings } from '../lib/aiSettings';
@@ -472,6 +473,7 @@ function editConventions() {
 
 /** Settings → AI agent. */
 export function AgentSection() {
+  const assistantOn = useFeatures()('assistant');
   const ai = useAiSettings();
   const setAi = setAiSettings;
   const [presets, setPresets] = useState<Preset[]>([]);
@@ -521,6 +523,16 @@ export function AgentSection() {
         title="Your AI agent"
         description={`The assistant built into Basalt${assistantKey()}. It reads the note you're in, your selection and related notes, answers with links to the notes it used, and can draw mind maps and diagrams. Connect it to any model below.`}
       >
+        <SettingRow
+          label="AI assistant"
+          description={
+            assistantOn
+              ? 'On. Use it from the Ask AI button at the top right of a note, the Assistant panel, the “AI:” commands, the /Ask AI slash command, or right-click on selected text.'
+              : 'Off. The Ask AI button, the Assistant panel, the AI commands and the right-click actions are hidden. Your providers stay set up.'
+          }
+        >
+          <Toggle label="Turn the AI assistant on or off" checked={assistantOn} onChange={(v) => void setFeatureOn('assistant', v)} />
+        </SettingRow>
         <SettingRow
           label="Agent model"
           description={usable.length ? 'The assistant panel has the same picker.' : 'Nothing connected yet. Add a provider, sign in with OpenRouter or use a local model below.'}

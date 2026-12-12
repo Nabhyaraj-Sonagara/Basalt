@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Tabs, EmptyState, Button, Kbd, SearchField } from '@basalt/ui';
+import { Tabs, EmptyState, Button, Icon, Kbd, SearchField } from '@basalt/ui';
+import { askAssistant } from '../lib/assistant';
+import { useFeatures } from '../lib/features';
 import { NoteView } from './NoteView';
 import { CanvasView } from './CanvasView';
 import { PageView } from './PageView';
@@ -181,6 +183,7 @@ export function Pane({ pane }: { pane: PaneState }) {
   const popout = useStore((s) => !!s.popout);
   const leftOpen = useStore((s) => s.leftOpen);
   const rightOpen = useStore((s) => s.rightOpen);
+  const assistantOn = useFeatures()('assistant');
   useStore((s) => s.notesByPath); // re-render titles after renames
   const active = pane.tabs.find((t) => t.id === pane.active) ?? pane.tabs[0];
   return (
@@ -230,6 +233,20 @@ export function Pane({ pane }: { pane: PaneState }) {
           >
             +
           </button>
+          {assistantOn && active?.kind === 'note' && !popout ? (
+            <button
+              type="button"
+              className="ask-ai-btn"
+              title="Ask the AI assistant about this note"
+              onClick={() => {
+                setState({ activePane: pane.id });
+                askAssistant();
+              }}
+            >
+              <Icon name="highlight" size={14} />
+              Ask AI
+            </button>
+          ) : null}
           {isLast && !popout ? <SidebarToggle side="right" open={rightOpen} /> : null}
         </div>
       </div>

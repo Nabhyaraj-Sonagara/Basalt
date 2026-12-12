@@ -1,0 +1,8 @@
+{
+  "id": "reading-time",
+  "name": "Reading time",
+  "version": "1.0.0",
+  "description": "Shows how long the open note takes to read, and its word count, in the status bar.",
+  "author": "Basalt",
+  "permissions": ["read"]
+}

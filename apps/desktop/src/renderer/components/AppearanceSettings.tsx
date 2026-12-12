@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Button, Select, SettingRow, SettingsGroup, Toggle } from '@basalt/ui';
-import { ACCENTS, DEFAULT_APPEARANCE, getAppearance, parseThemeFile, resetAppearance, setAppearance, useAppearance, type Appearance, type ThemeFile } from '../lib/appearance';
+import { ACCENTS, DEFAULT_APPEARANCE, cleanFontName, getAppearance, parseThemeFile, resetAppearance, setAppearance, useAppearance, type Appearance, type ThemeFile } from '../lib/appearance';
+import { TextSetting } from './SettingControls';
 import { api, errorToast, saveHiveAppearance } from '../lib/actions';
 import { setState, setTheme, toast, useStore } from '../lib/store';
 import { HiveCrest } from './HiveCrest';
 import { PANELS } from './RightPanel';
+import { panelAllowed, useFeatures } from '../lib/features';
 
 const VIEW_LABELS: [string, string][] = [
   ['files', 'Files'],
@@ -56,6 +58,7 @@ function HiveIdentity() {
 export function AppearanceSettings({ snippetsSection }: { snippetsSection: React.ReactNode }) {
   const look = useAppearance();
   const theme = useStore((s) => s.theme);
+  useFeatures();
   const exportTheme = async () => {
     const file: ThemeFile = { basaltTheme: 1, name: 'My Basalt theme', colorScheme: theme, appearance: getAppearance() };
     try {
@@ -115,6 +118,26 @@ export function AppearanceSettings({ snippetsSection }: { snippetsSection: React
             onChange={(e) => setAppearance({ editorFont: e.target.value as Appearance['editorFont'] })}
           />
         </SettingRow>
+        <SettingRow label="Heading font" description="Note headings and the titles in Basalt.">
+          <Select
+            value={look.headingFont}
+            options={[
+              { value: 'bricolage', label: 'Bricolage Grotesque' },
+              { value: 'hanken', label: 'Hanken Grotesk (sans)' },
+              { value: 'literata', label: 'Literata (serif)' },
+              { value: 'system', label: 'System font' },
+              { value: 'mono', label: 'JetBrains Mono' },
+              { value: 'note', label: 'Same as the note font' },
+              { value: 'custom', label: 'A font on this computer…' },
+            ]}
+            onChange={(e) => setAppearance({ headingFont: e.target.value as Appearance['headingFont'] })}
+          />
+        </SettingRow>
+        {look.headingFont === 'custom' ? (
+          <SettingRow label="Font name" description="Type the name of a font installed on this computer, for example Georgia or Inter. Until it is set, headings use Bricolage Grotesque.">
+            <TextSetting label="Heading font name" value={look.headingFontName} placeholder="Georgia" onSave={(v) => setAppearance({ headingFontName: cleanFontName(v) })} />
+          </SettingRow>
+        ) : null}
         <SettingRow label={`Note text size · ${look.editorSize}px`}>
           <input type="range" min={13} max={24} value={look.editorSize} aria-label="Note text size" onChange={(e) => setAppearance({ editorSize: Number(e.target.value) })} />
         </SettingRow>
@@ -140,7 +163,7 @@ export function AppearanceSettings({ snippetsSection }: { snippetsSection: React
             <Toggle checked={!look.hiddenPanels.includes(p.id)} onChange={(v) => setAppearance({ hiddenPanels: toggleIn(look.hiddenPanels, p.id, !v) })} />
           </SettingRow>
         ))}
-        {PANELS.filter((p) => p.group === 'extra').map((p) => (
+        {PANELS.filter((p) => p.group === 'extra' && panelAllowed(p.id)).map((p) => (
           <SettingRow key={p.id} label={`Right sidebar: ${p.label}`} description="Off by default. Its command still opens it.">
             <Toggle checked={look.extraPanels.includes(p.id)} onChange={(v) => setAppearance({ extraPanels: toggleIn(look.extraPanels, p.id, v) })} />
           </SettingRow>

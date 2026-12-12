@@ -11,6 +11,7 @@ import { NumberSetting, PresetFields } from './PresetFields';
 import { COMMANDS, eventToHotkey, formatHotkey, hotkeyFor } from '../lib/commands';
 import { api, errorToast, saveHiveAppearance } from '../lib/actions';
 import { getState, setState, setTheme, toast, updateToast, dismissToast, useStore } from '../lib/store';
+import { settingsAllowed, useFeatures } from '../lib/features';
 
 const SECTIONS = [
   { id: 'editor', label: 'Editor' },
@@ -284,32 +285,36 @@ export function Settings() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
+  useFeatures();
   if (!open || !hasHive) return null;
   const close = () => setState({ settingsOpen: null });
+  // Pages of built-in features that are off are hidden (Settings → Plugins → Built-in).
+  const sections = SECTIONS.filter((s) => settingsAllowed(s.id));
+  const page = sections.some((s) => s.id === open) ? open : 'plugins';
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === 'Escape' && close()}>
       <div className="settings" role="dialog" aria-label="Settings">
         <nav className="settings-nav">
           <div className="panel-label">Settings</div>
-          {SECTIONS.map((s) => (
-            <button key={s.id} className={open === s.id ? 'on' : ''} onClick={() => setState({ settingsOpen: s.id })}>
+          {sections.map((s) => (
+            <button key={s.id} className={page === s.id ? 'on' : ''} onClick={() => setState({ settingsOpen: s.id })}>
               {s.label}
             </button>
           ))}
         </nav>
         <div className="settings-body">
           <Button size="sm" variant="quiet" icon="close" aria-label="Close settings" className="settings-close" onClick={close} />
-          {open === 'editor' ? <EditorSection /> : null}
-          {open === 'files' ? <FilesSection /> : null}
-          {open === 'daily' ? <DailySection /> : null}
-          {open === 'flashcards' ? <FlashcardsSection /> : null}
-          {open === 'appearance' ? <AppearanceSection /> : null}
-          {open === 'hotkeys' ? <HotkeysSection /> : null}
-          {open === 'agent' ? <AgentSection /> : null}
-          {open === 'mcp' ? <McpSection /> : null}
-          {open === 'plugins' ? <PluginSettings /> : null}
-          {open === 'sync' ? <SyncSection /> : null}
-          {open === 'about' ? <AboutSection /> : null}
+          {page === 'editor' ? <EditorSection /> : null}
+          {page === 'files' ? <FilesSection /> : null}
+          {page === 'daily' ? <DailySection /> : null}
+          {page === 'flashcards' ? <FlashcardsSection /> : null}
+          {page === 'appearance' ? <AppearanceSection /> : null}
+          {page === 'hotkeys' ? <HotkeysSection /> : null}
+          {page === 'agent' ? <AgentSection /> : null}
+          {page === 'mcp' ? <McpSection /> : null}
+          {page === 'plugins' ? <PluginSettings /> : null}
+          {page === 'sync' ? <SyncSection /> : null}
+          {page === 'about' ? <AboutSection /> : null}
         </div>
       </div>
     </div>

@@ -19,7 +19,7 @@ const api: BasaltApi = {
   app: {
     ...(group('app', [
       'recent', 'pickFolder', 'openHive', 'saveTextFile', 'savePdf', 'openTextFile', 'closeHive', 'sampleHivePath', 'openExternal', 'showInFolder', 'cliCommand', 'initialHive', 'info', 'popout',
-      'setSpellcheck', 'takePendingUri', 'checkForUpdates', 'installUpdate', 'updateStatus',
+      'setSpellcheck', 'takePendingUri', 'checkForUpdates', 'installUpdate', 'updateStatus', 'setAiMenu',
     ]) as unknown as Omit<BasaltApi['app'], 'onUri' | 'onCommand' | 'onUpdate'>),
     onUri: (cb) => subscribe('app:uri', cb),
     onCommand: (cb) => subscribe('app:command', cb),
@@ -38,7 +38,7 @@ const api: BasaltApi = {
     ...(group('sync', ['status', 'setServer', 'signUp', 'signIn', 'signOut', 'usage', 'remoteHives', 'connect', 'disconnect', 'setPaused', 'now']) as unknown as Omit<BasaltApi['sync'], 'onStatus'>),
     onStatus: (cb) => subscribe('sync:status', cb),
   },
-  plugins: group('plugins', ['list', 'install', 'remove', 'reveal']) as unknown as BasaltApi['plugins'],
+  plugins: group('plugins', ['list', 'install', 'remove', 'reveal', 'catalog', 'installFromCatalog']) as unknown as BasaltApi['plugins'],
   connect: group('connect', ['status', 'add', 'remove', 'launchCommand']) as unknown as BasaltApi['connect'],
   review: {
     ...(group('review', ['decks', 'next', 'answer', 'undo', 'noteCards', 'bury', 'suspend', 'unsuspend', 'unbury', 'flag', 'setDue', 'forget', 'reposition', 'mark', 'changeDeck', 'cardInfo', 'rows', 'stats', 'sessions', 'saveSession', 'deleteSession', 'rebuildSession', 'sessionNext', 'sessionAnswer', 'customStudy', 'addCards', 'pickImport', 'importFile', 'exportCards', 'findReplace', 'duplicates', 'duplicatesOf', 'checkMedia', 'emptyCards', 'optimize', 'evaluate', 'simulate', 'noteDeck']) as unknown as Omit<BasaltApi['review'], 'onChange'>),

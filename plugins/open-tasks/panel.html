@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 13px/1.5 system-ui, sans-serif; margin: 8px; }
+  h2 { font-size: 12px; margin: 12px 0 4px; opacity: 0.7; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 2px 0; cursor: pointer; }
+  li:hover { text-decoration: underline; }
+  button { font: inherit; margin-bottom: 4px; }
+  .empty { opacity: 0.7; }
+</style>
+<button id="refresh">Refresh</button>
+<div id="out"></div>
+<script>
+  // The SDK (window.basalt) is added to panel pages automatically. Reads the 300 newest notes.
+  async function load() {
+    const out = document.getElementById('out');
+    out.textContent = 'Looking for tasks…';
+    const notes = (await basalt.notes.list()).sort((a, b) => b.mtime - a.mtime).slice(0, 300);
+    const groups = [];
+    for (const n of notes) {
+      const text = await basalt.notes.read(n.path);
+      const tasks = [...text.matchAll(/^\s*[-*+] \[ \] (.+)$/gm)].map((m) => m[1]);
+      if (tasks.length) groups.push({ note: n, tasks });
+    }
+    out.textContent = '';
+    if (!groups.length) {
+      const p = document.createElement('p');
+      p.className = 'empty';
+      p.textContent = 'No open tasks. Well done.';
+      return out.append(p);
+    }
+    for (const g of groups) {
+      const h = document.createElement('h2');
+      h.textContent = g.note.title;
+      const ul = document.createElement('ul');
+      for (const t of g.tasks) {
+        const li = document.createElement('li');
+        li.textContent = '☐ ' + t;
+        li.onclick = () => basalt.notes.open(g.note.path);
+        ul.append(li);
+      }
+      out.append(h, ul);
+    }
+  }
+  document.getElementById('refresh').onclick = load;
+  load();
+</script>

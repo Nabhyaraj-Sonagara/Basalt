@@ -1,0 +1,3 @@
+# The plugin marketplace checks every plugin file by its SHA-256, so these must keep their bytes.
+plugins/** -text
+examples/plugins/** -text

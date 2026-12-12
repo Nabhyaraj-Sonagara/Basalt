@@ -20,6 +20,7 @@ import { commandById, runHotkey } from './lib/commands';
 import { activeTab, applySnapshot, setMode, getState, setState, toast, useStore } from './lib/store-all';
 import type { UpdateStatus } from '../shared/api';
 import { loadPlugins } from './lib/plugins';
+import { commandAllowed, featureOn, loadFeatures, onFeaturesChange, panelAllowed } from './lib/features';
 
 function StatusBar() {
   const tab = useStore((s) => activeTab(s));
@@ -101,6 +102,19 @@ function Workspace() {
   useEffect(() => {
     if (!popout) void loadPlugins();
   }, [root, popout]);
+  // Built-in features this hive turned off (Settings → Plugins → Built-in).
+  useEffect(() => {
+    void loadFeatures();
+  }, [root]);
+  useEffect(
+    () =>
+      onFeaturesChange(() => {
+        void api().app.setAiMenu(featureOn('assistant'));
+        // A panel that was just turned off can't stay open.
+        if (!panelAllowed(getState().rightView)) setState({ rightView: 'backlinks' });
+      }),
+    [],
+  );
   return (
     <div className={`workspace${leftOpen ? '' : ' no-left'}${rightOpen ? '' : ' no-right'}${statusBar ? '' : ' no-status'}`}>
       {leftOpen ? <Sidebar /> : null}
@@ -163,7 +177,9 @@ export function App() {
       .finally(() => setBooting(false));
     const off = api().hive.onChange(handleChanges);
     const offUri = api().app.onUri((u) => void handleUri(u));
-    const offCommand = api().app.onCommand((id) => void commandById(id)?.run());
+    const offCommand = api().app.onCommand((id) => {
+      if (commandAllowed(id)) void commandById(id)?.run();
+    });
     const offUpdate = api().app.onUpdate(announceUpdate);
     const onKey = (e: KeyboardEvent) => {
       if (getState().palette || getState().prompt) return;
