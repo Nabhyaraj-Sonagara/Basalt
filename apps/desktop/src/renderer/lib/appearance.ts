@@ -15,10 +15,12 @@ export interface Appearance {
   lineWidth: LineWidth;
   density: Density;
   iconSize: 16 | 20 | 24;
-  /** Sidebar toolbar buttons, in order. Ids from TOOLBAR_ITEMS. */
+  /** No longer shown: the sidebar toolbar row was removed. Kept so that older settings and theme files still load. */
   toolbar: string[];
-  /** Right-panel tabs that are hidden. */
+  /** Right-panel tabs that are hidden. Applies to the core panels (Backlinks, Outline, Outgoing links). */
   hiddenPanels: string[];
+  /** Extra right-panel tabs that are shown (Properties, Comb, Related, Assistant). Off by default. */
+  extraPanels: string[];
   /** Left-sidebar tabs that are hidden. */
   hiddenViews: string[];
   statusBar: boolean;
@@ -36,6 +38,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   iconSize: 20,
   toolbar: DEFAULT_TOOLBAR,
   hiddenPanels: [],
+  extraPanels: [],
   hiddenViews: [],
   statusBar: true,
 };
@@ -78,6 +81,7 @@ export function sanitize(input: unknown): Appearance {
     iconSize: oneOf(o.iconSize, [16, 20, 24] as const, d.iconSize),
     toolbar: strings(o.toolbar) ?? d.toolbar,
     hiddenPanels: strings(o.hiddenPanels) ?? [],
+    extraPanels: strings(o.extraPanels) ?? [],
     hiddenViews: strings(o.hiddenViews) ?? [],
     statusBar: typeof o.statusBar === 'boolean' ? o.statusBar : true,
   };

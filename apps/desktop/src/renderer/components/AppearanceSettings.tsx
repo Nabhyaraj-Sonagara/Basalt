@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Button, Icon, Select, SettingRow, SettingsGroup, Toggle } from '@basalt/ui';
+import { Button, Select, SettingRow, SettingsGroup, Toggle } from '@basalt/ui';
 import { ACCENTS, DEFAULT_APPEARANCE, getAppearance, parseThemeFile, resetAppearance, setAppearance, useAppearance, type Appearance, type ThemeFile } from '../lib/appearance';
-import { COMMANDS } from '../lib/commands';
 import { api, errorToast, saveHiveAppearance } from '../lib/actions';
 import { setState, setTheme, toast, useStore } from '../lib/store';
 import { HiveCrest } from './HiveCrest';
@@ -17,43 +16,6 @@ const HIVE_COLORS = ['#e8a317', '#5f8a4c', '#3f7fb3', '#c8553d', '#8a5fb3', '#5d
 
 function toggleIn(list: string[], id: string, on: boolean): string[] {
   return on ? [...new Set([...list, id])] : list.filter((x) => x !== id);
-}
-
-function ToolbarEditor({ look }: { look: Appearance }) {
-  const available = COMMANDS.filter((c) => c.icon && c.id !== 'settings' && c.id !== 'show-updates');
-  const ordered = [...look.toolbar.map((id) => available.find((c) => c.id === id)).filter(Boolean), ...available.filter((c) => !look.toolbar.includes(c.id))] as typeof available;
-  const move = (id: string, by: -1 | 1) => {
-    const t = [...look.toolbar];
-    const i = t.indexOf(id);
-    const j = i + by;
-    if (i < 0 || j < 0 || j >= t.length) return;
-    [t[i], t[j]] = [t[j], t[i]];
-    setAppearance({ toolbar: t });
-  };
-  return (
-    <div className="toolbar-editor" role="list" aria-label="Sidebar toolbar buttons">
-      {ordered.map((c) => {
-        const on = look.toolbar.includes(c.id);
-        return (
-          <div key={c.id} className="toolbar-row" role="listitem">
-            <input type="checkbox" checked={on} aria-label={`Show ${c.name} in the toolbar`} onChange={(e) => setAppearance({ toolbar: on && !e.target.checked ? look.toolbar.filter((x) => x !== c.id) : [...look.toolbar, c.id] })} />
-            <Icon name={c.icon!} size={18} />
-            <span className="name">{c.name}</span>
-            {on ? (
-              <>
-                <Button size="sm" variant="quiet" aria-label={`Move ${c.name} up`} disabled={look.toolbar[0] === c.id} onClick={() => move(c.id, -1)}>
-                  ↑
-                </Button>
-                <Button size="sm" variant="quiet" aria-label={`Move ${c.name} down`} disabled={look.toolbar[look.toolbar.length - 1] === c.id} onClick={() => move(c.id, 1)}>
-                  ↓
-                </Button>
-              </>
-            ) : null}
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 function HiveIdentity() {
@@ -162,23 +124,25 @@ export function AppearanceSettings({ snippetsSection }: { snippetsSection: React
         <SettingRow label="Density">
           <Select value={look.density} options={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} onChange={(e) => setAppearance({ density: e.target.value as Appearance['density'] })} />
         </SettingRow>
-        <SettingRow label="Icon size" description="Sidebar toolbar and panel tabs.">
+        <SettingRow label="Icon size" description="Sidebar and panel tabs.">
           <Select value={String(look.iconSize)} options={[{ value: '16', label: 'Small' }, { value: '20', label: 'Medium' }, { value: '24', label: 'Large' }]} onChange={(e) => setAppearance({ iconSize: Number(e.target.value) as Appearance['iconSize'] })} />
         </SettingRow>
       </SettingsGroup>
       <HiveIdentity />
-      <SettingsGroup title="Sidebar toolbar" description="Pick the buttons under the hive name and their order.">
-        <ToolbarEditor look={look} />
-      </SettingsGroup>
       <SettingsGroup title="Panels">
         {VIEW_LABELS.map(([id, label]) => (
           <SettingRow key={id} label={`Left sidebar: ${label}`}>
             <Toggle checked={!look.hiddenViews.includes(id)} onChange={(v) => setAppearance({ hiddenViews: toggleIn(look.hiddenViews, id, !v) })} />
           </SettingRow>
         ))}
-        {PANELS.map((p) => (
+        {PANELS.filter((p) => p.group === 'core').map((p) => (
           <SettingRow key={p.id} label={`Right sidebar: ${p.label}`}>
             <Toggle checked={!look.hiddenPanels.includes(p.id)} onChange={(v) => setAppearance({ hiddenPanels: toggleIn(look.hiddenPanels, p.id, !v) })} />
+          </SettingRow>
+        ))}
+        {PANELS.filter((p) => p.group === 'extra').map((p) => (
+          <SettingRow key={p.id} label={`Right sidebar: ${p.label}`} description="Off by default. Its command still opens it.">
+            <Toggle checked={look.extraPanels.includes(p.id)} onChange={(v) => setAppearance({ extraPanels: toggleIn(look.extraPanels, p.id, v) })} />
           </SettingRow>
         ))}
         <SettingRow label="Status bar">

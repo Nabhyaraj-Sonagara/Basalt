@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 
 import { Button, Icon, SearchField, Tag, TreeItem, EmptyState, type IconName } from '@basalt/ui';
 import { HiveCrest } from './HiveCrest';
 import { useAppearance } from '../lib/appearance';
-import { commandById } from '../lib/commands';
 import { dirOf, isNote, type SearchResult, type TreeNode } from '@basalt/core/browser';
 import type { SemanticHit } from '@basalt/ai/types-only';
 import {
@@ -38,7 +37,74 @@ function iconFor(n: TreeNode): IconName {
   return 'note';
 }
 
-function FileTree() {
+export type FileSort = 'name' | 'name-desc' | 'modified';
+const SORT_KEY = 'basalt.fileSort';
+const SORT_LABELS: Record<FileSort, string> = { name: 'Name (A to Z)', 'name-desc': 'Name (Z to A)', modified: 'Last edited first' };
+
+function loadSort(): FileSort {
+  try {
+    const v = localStorage.getItem(SORT_KEY);
+    return v === 'name-desc' || v === 'modified' ? v : 'name';
+  } catch {
+    return 'name';
+  }
+}
+
+/** Folders first, then files, in the chosen order. */
+function sortChildren(children: TreeNode[], sort: FileSort, mtime: (path: string) => number): TreeNode[] {
+  const byName = (a: TreeNode, b: TreeNode) => displayName(a).localeCompare(displayName(b), undefined, { numeric: true, sensitivity: 'base' });
+  return [...children].sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'folder' ? -1 : 1;
+    if (sort === 'name-desc') return byName(b, a);
+    if (sort === 'modified' && a.kind === 'file') return mtime(b.path) - mtime(a.path) || byName(a, b);
+    return byName(a, b);
+  });
+}
+
+/** Small line icons for the file tree header. The design system has no sort or collapse icon yet. */
+function HeadIcon({ name }: { name: 'sort' | 'collapse' }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {name === 'sort' ? <path d="M3 6h13M3 12h9M3 18h5M18 9v12M15 18l3 3 3-3" /> : <path d="M7 20l5-5 5 5M7 4l5 5 5-5" />}
+    </svg>
+  );
+}
+
+function FilesHeader({ sort, onSort }: { sort: FileSort; onSort: (s: FileSort) => void }) {
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <div className="files-head" role="toolbar" aria-label="File actions">
+      <Button size="sm" variant="quiet" icon="new-note" aria-label="New note" title="New note" onClick={() => void newNote()} />
+      <Button size="sm" variant="quiet" icon="folder" aria-label="New folder" title="New folder" onClick={() => promptNewFolder('')} />
+      <button
+        type="button"
+        className="files-head-btn"
+        aria-label={`Sort: ${SORT_LABELS[sort]}`}
+        title={`Sort: ${SORT_LABELS[sort]}`}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setMenu({ x: r.left, y: r.bottom + 4 });
+        }}
+      >
+        <HeadIcon name="sort" />
+      </button>
+      <button type="button" className="files-head-btn" aria-label="Collapse all folders" title="Collapse all folders" onClick={() => setState({ expanded: new Set() })}>
+        <HeadIcon name="collapse" />
+      </button>
+      {menu ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={(Object.keys(SORT_LABELS) as FileSort[]).map((s) => ({ label: `${s === sort ? '✓ ' : ''}${SORT_LABELS[s]}`, run: () => onSort(s) }))}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function FileTree({ sort }: { sort: FileSort }) {
+  const notesByPath = useStore((s) => s.notesByPath);
   const tree = useStore((s) => s.hive?.tree);
   const expanded = useStore((s) => s.expanded);
   const current = useStore((s) => activeTab(s)?.path ?? null);
@@ -88,9 +154,8 @@ function FileTree() {
 
   const rows: JSX.Element[] = [];
   const walk = (n: TreeNode, depth: number) => {
-    for (const c of n.children ?? []) {
+    for (const c of sortChildren(n.children ?? [], sort, (p) => notesByPath.get(p)?.mtime ?? 0)) {
       const open = expanded.has(c.path);
-      const count = c.kind === 'folder' ? c.children?.filter((x) => x.kind === 'file').length : undefined;
       rows.push(
         <div
           key={c.path}
@@ -124,7 +189,6 @@ function FileTree() {
             label={displayName(c)}
             depth={depth}
             open={open}
-            count={count || undefined}
             active={c.path === current}
             onClick={(e) => (c.kind === 'folder' ? toggle(c.path) : openPath(c.path, { newTab: e.metaKey || e.ctrlKey }))}
           />
@@ -158,7 +222,7 @@ function FileTree() {
         setMenu({ x: e.clientX, y: e.clientY, items: [{ label: 'New note', icon: 'new-note', run: () => void newNote({ folder: '' }) }, { label: 'New folder', icon: 'folder', run: () => promptNewFolder('') }] });
       }}
     >
-      {rows.length ? rows : <EmptyState compact icon="note" title="Nothing in this cell yet">Create a note to start your hive.</EmptyState>}
+      {rows.length ? rows : <EmptyState compact icon="note" title="No notes in this hive">Create a note to start.</EmptyState>}
       {menu ? <ContextMenu {...menu} onClose={() => setMenu(null)} /> : null}
     </div>
   );
@@ -369,28 +433,19 @@ export function Sidebar() {
   const view = useStore((s) => s.leftView);
   const identity = useStore((s) => s.hiveIdentity);
   const look = useAppearance();
-  const ref = useRef<HTMLElement>(null);
+  const [sort, setSort] = useState<FileSort>(loadSort);
   if (!hive) return null;
   const views = VIEWS.filter((v) => !look.hiddenViews.includes(v.id));
-  const tools = look.toolbar.map((id) => commandById(id)).filter((c): c is NonNullable<typeof c> => !!c && !!c.icon && c.id !== 'settings');
+  const changeSort = (s: FileSort) => {
+    setSort(s);
+    try {
+      localStorage.setItem(SORT_KEY, s);
+    } catch {
+      /* private storage */
+    }
+  };
   return (
-    <nav className="sidebar" ref={ref} aria-label="Hive">
-      <div className="hive-head">
-        <button className="crest-btn" title="Change this hive's icon" onClick={() => setState({ settingsOpen: 'appearance' })}>
-          <HiveCrest name={hive.info.name} size={36} icon={identity.icon} color={identity.color} />
-        </button>
-        <div className="hive-name">
-          <b title={hive.info.root}>{hive.info.name}</b>
-          <small>Hive · {hive.notes.length} notes</small>
-        </div>
-        <Button size="sm" variant="quiet" icon="settings" aria-label="Settings" title="Settings" onClick={() => setState({ settingsOpen: 'editor' })} />
-        <Button size="sm" variant="quiet" icon="chevron" aria-label="Switch hive" title="Switch hive" onClick={() => void closeHive()} />
-      </div>
-      <div className="side-actions">
-        {tools.map((c) => (
-          <Button key={c.id} size="sm" variant="quiet" icon={c.icon!} aria-label={c.name} title={c.name} onClick={() => void c.run()} />
-        ))}
-      </div>
+    <nav className="sidebar" aria-label="Hive">
       <div className="side-views" role="tablist" aria-label="Sidebar views">
         {views.map((v) => (
           <button key={v.id} role="tab" aria-selected={view === v.id} className={`side-view${view === v.id ? ' on' : ''}`} title={v.label} onClick={() => (v.id === 'search' ? showSearch() : setState({ leftView: v.id }))}>
@@ -398,8 +453,18 @@ export function Sidebar() {
           </button>
         ))}
       </div>
+      {view === 'files' ? <FilesHeader sort={sort} onSort={changeSort} /> : null}
       <div className="side-body">
-        {view === 'files' ? <FileTree /> : view === 'search' ? <SearchPane /> : view === 'tags' ? <TagsPane /> : <BookmarksPane />}
+        {view === 'files' ? <FileTree sort={sort} /> : view === 'search' ? <SearchPane /> : view === 'tags' ? <TagsPane /> : <BookmarksPane />}
+      </div>
+      <div className="hive-foot">
+        <button className="crest-btn" title="Change this hive's icon" onClick={() => setState({ settingsOpen: 'appearance' })}>
+          <HiveCrest name={hive.info.name} size={22} icon={identity.icon} color={identity.color} />
+        </button>
+        <button className="hive-name" title={`${hive.info.root} · ${hive.notes.length} notes. Switch hive`} onClick={() => void closeHive()}>
+          {hive.info.name}
+        </button>
+        <Button size="sm" variant="quiet" icon="settings" aria-label="Settings" title="Settings" onClick={() => setState({ settingsOpen: 'editor' })} />
       </div>
     </nav>
   );

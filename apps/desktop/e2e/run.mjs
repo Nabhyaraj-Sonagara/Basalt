@@ -84,6 +84,11 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && !/^basalt-(page|plugin):/.test(m.location().url) && errors.push(`${m.text()} @ ${m.location().url}`));
 await page.setViewportSize({ width: 1360, height: 860 });
 const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
+// The right sidebar starts closed. Open it with its toggle in the top-right corner.
+const showRight = async () => {
+  if (!(await page.locator('.right-panel').count())) await page.locator('.sidebar-toggle[aria-label="Show right sidebar"]').click();
+  await page.locator('.right-panel').waitFor();
+};
 const results = [];
 async function step(name, fn) {
   try {
@@ -154,6 +159,8 @@ await step('creates a note, links with autocomplete, and the backlink appears', 
   await page.keyboard.press(`${mod}+O`);
   await page.keyboard.type('Basalt launch');
   await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.right-panel').count(), 0, 'the right sidebar starts closed');
+  await showRight();
   await page.waitForSelector('.back-card b:text("Field notes")', { timeout: 5000 });
 });
 
@@ -213,7 +220,8 @@ await step('dark Basalt theme', async () => {
   await page.keyboard.type('switch light and dark');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'basalt');
-  await page.locator('.right-panel [title="Comb"]').click();
+  await showRight();
+  await page.locator('.right-panel [title="Backlinks"]').click();
   await sleep(600);
   await shot('09-basalt-dark-theme');
 });
@@ -391,8 +399,11 @@ await step('spellcheck setting turns on the spellchecker; about page shows the v
   await page.keyboard.press('Escape');
 });
 
-await step('customize: bigger icons, an accent colour, toolbar buttons and the hive crest', async () => {
-  const iconWidth = () => page.locator('.side-actions svg').first().evaluate((el) => el.getBoundingClientRect().width);
+await step('customize: bigger icons, an accent colour, an extra panel and the hive crest', async () => {
+  const iconWidth = () => page.locator('.sidebar .side-view svg').first().evaluate((el) => el.getBoundingClientRect().width);
+  assert.equal(await page.locator('.side-actions').count(), 0, 'no toolbar row under the hive name');
+  assert.ok(await page.locator('.files-head button[aria-label="Collapse all folders"]').isVisible());
+  assert.equal(await page.locator('.right-panel [title="Related"]').count(), 0, 'extra panels are off by default');
   assert.equal(Math.round(await iconWidth()), 20);
   assert.ok(await page.locator('.sidebar .hive-crest').isVisible());
   await page.keyboard.press(`${mod}+,`);
@@ -400,14 +411,15 @@ await step('customize: bigger icons, an accent colour, toolbar buttons and the h
   await page.locator('button[aria-label="Sky accent"]').click();
   assert.equal((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--honey'))).trim(), '#3f7fb3');
   await page.locator('.bs-setting', { hasText: 'Icon size' }).locator('select').selectOption('24');
-  await page.locator('input[aria-label="Show Open a random note in the toolbar"]').check();
+  await page.locator('.bs-setting', { hasText: 'Right sidebar: Related' }).locator('[role=switch]').click();
   await page.fill('input[aria-label="Hive emoji"]', '📚');
   await page.locator('form:has(input[aria-label="Hive emoji"]) button[type=submit]').click();
   await sleep(300);
   await page.screenshot({ path: join(out, '15-appearance-settings.png') });
   await page.keyboard.press('Escape');
   assert.equal(Math.round(await iconWidth()), 24);
-  assert.ok(await page.locator('.side-actions button[aria-label="Open a random note"]').isVisible());
+  await showRight();
+  assert.ok(await page.locator('.right-panel [title="Related"]').isVisible());
   assert.match(await page.locator('.sidebar .hive-crest').innerHTML(), /📚/);
   assert.match(read('.basalt/appearance.json'), /📚/);
   await page.screenshot({ path: join(out, '16-customized-sidebar.png') });
@@ -562,7 +574,7 @@ await step('assistant panel: model first, rolling loader while thinking, control
   await page.locator('.msg-assistant .hex-roller').waitFor({ timeout: 5000 });
   assert.equal(await page.locator('.msg-assistant .msg-body').last().isVisible(), false, 'raw <think> text stays hidden');
   const stop = await page.locator('.assistant-input button:has-text("Stop")').boundingBox();
-  for (const t of await page.locator('.edge-toggles button').all()) {
+  for (const t of await page.locator('.sidebar-toggle').all()) {
     const b = await t.boundingBox();
     const overlap = b.x < stop.x + stop.width && stop.x < b.x + b.width && b.y < stop.y + stop.height && stop.y < b.y + b.height;
     assert.ok(!overlap, 'Stop is not under the sidebar toggles');
@@ -679,6 +691,7 @@ fetch('https://example.com').then(() => (net = 'network!'), () => {}).finally(()
   await sleep(900);
   assert.match(read('Welcome.md'), new RegExp(String(new Date().getFullYear())));
 
+  await showRight();
   await page.locator('.right-panel [title="Plugins"]').click();
   const panel = page.frameLocator('.plugin-panel iframe');
   await panel.locator('#list li').first().waitFor({ timeout: 10000 });
@@ -1085,7 +1098,8 @@ await step('flashcards: import a CSV deck and export an Anki package', async () 
   await dlg.waitFor();
   await dlg.locator('select[aria-label="Cards"]').selectOption('deck:Spanish');
   await dlg.locator('button', { hasText: 'Export…' }).click();
-  await page.locator('.bs-toast', { hasText: 'Exported 2 cards to Spanish.apkg' }).waitFor();
+  // A routine result shows in the status bar, not in a toast.
+  await page.locator('.status-flash', { hasText: 'Exported 2 cards to Spanish.apkg' }).waitFor();
   assert.equal(readFileSync(target).subarray(0, 2).toString(), 'PK', 'an Anki package is a zip file');
 });
 

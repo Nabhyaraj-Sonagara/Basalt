@@ -1,6 +1,7 @@
 import { useRef, useSyncExternalStore } from 'react';
 import { LinkResolver, extOf, isNote, type Occlusion } from '@basalt/core/browser';
 import type { HiveSnapshot, NoteSummary, PluginInfo, PluginPermission } from '../../shared/api';
+import { getAppearance } from './appearance';
 
 export type ViewKind = 'note' | 'page' | 'canvas' | 'comb' | 'image' | 'pdf' | 'file' | 'empty' | 'search' | 'table' | 'review' | 'cards' | 'stats';
 export type EditMode = 'live' | 'source' | 'reading';
@@ -28,7 +29,7 @@ export interface PaneState {
 }
 
 export type LeftView = 'files' | 'search' | 'tags' | 'bookmarks';
-export type RightView = 'backlinks' | 'outline' | 'properties' | 'comb' | 'related' | 'assistant' | 'plugins' | 'card';
+export type RightView = 'backlinks' | 'outline' | 'outgoing' | 'properties' | 'comb' | 'related' | 'assistant' | 'plugins' | 'card';
 export type Theme = 'comb' | 'basalt' | 'auto';
 
 export interface Toast {
@@ -92,6 +93,8 @@ export interface State {
   /** Asks the Review tab to show its deck list with this deck chosen (`''` for none). */
   reviewDeck: string | null;
   toasts: Toast[];
+  /** A short routine result shown in the status bar, in place of a toast. */
+  flash: { id: number; text: string } | null;
   prompt: PromptState | null;
   bookmarks: Bookmark[];
   searchQuery: string;
@@ -135,7 +138,8 @@ let state: State = {
   leftView: 'files',
   leftOpen: true,
   rightView: 'backlinks',
-  rightOpen: true,
+  // The right sidebar starts closed, as in Obsidian. The choice is kept per hive in workspace.json.
+  rightOpen: false,
   theme: ((): Theme => {
     try {
       return (localStorage.getItem('basalt.theme') as Theme) || 'comb';
@@ -154,6 +158,7 @@ let state: State = {
   addCard: null,
   reviewDeck: null,
   toasts: [],
+  flash: null,
   prompt: null,
   bookmarks: [],
   searchQuery: '',
@@ -248,10 +253,33 @@ export function updateTab(paneId: string, tabId: string, patch: Partial<Tab>): v
 }
 
 let toastSeq = 0;
+/** The most toasts on screen at one time. The oldest finished toast goes first. */
+const MAX_TOASTS = 2;
+/** How long a routine result stays in the status bar. */
+const FLASH_MS = 2000;
+
+/**
+ * Shows a toast for errors, long tasks, results with details, and actions you can undo.
+ * A routine result (a title only, no details and no action) goes to the status bar for
+ * 2 seconds. If the status bar is off, it shows as a short toast.
+ */
 export function toast(t: Omit<Toast, 'id'>, ms = 4500): number {
   const id = ++toastSeq;
-  setState((s) => ({ toasts: [...s.toasts, { ...t, id }] }));
-  if (ms > 0) setTimeout(() => dismissToast(id), ms);
+  const routine = (t.tone === 'success' || t.tone === 'neutral') && !t.action && !t.body && t.progress == null;
+  if (routine && getAppearance().statusBar) {
+    setState({ flash: { id, text: t.title } });
+    setTimeout(() => setState((s) => (s.flash?.id === id ? { flash: null } : {})), FLASH_MS);
+    return id;
+  }
+  setState((s) => {
+    const toasts = [...s.toasts, { ...t, id }];
+    while (toasts.length > MAX_TOASTS) {
+      const i = toasts.findIndex((x) => x.tone !== 'progress');
+      toasts.splice(i >= 0 ? i : 0, 1);
+    }
+    return { toasts };
+  });
+  if (ms > 0) setTimeout(() => dismissToast(id), routine ? FLASH_MS : ms);
   return id;
 }
 export function dismissToast(id: number): void {

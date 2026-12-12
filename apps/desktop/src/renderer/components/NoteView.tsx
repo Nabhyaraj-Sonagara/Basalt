@@ -5,7 +5,7 @@ import { Editor } from './Editor';
 import { MindmapView } from './MindmapView';
 import { api, consumeTitleFocus, openLink, renamePath, setMapText, showSearch } from '../lib/actions';
 import { hydrate, renderNoteHtml } from '../lib/render';
-import { activeTab, setMode, type Tab } from '../lib/store-bridge';
+import { activeTab, type Tab } from '../lib/store-bridge';
 import { useStore } from '../lib/store';
 
 function ago(ms: number): string {
@@ -121,7 +121,6 @@ export function NoteView({ tab, isActive }: { tab: Tab; isActive: boolean }) {
           <InlineTitle key={path} path={path} />
           <div className="note-meta">
             <span>{note ? `Edited ${ago(note.mtime)}` : ''}</span>
-            {note ? <span>· {note.wordCount.toLocaleString()} words</span> : null}
             {note?.tags.slice(0, 6).map((t) => (
               <Tag key={t} onClick={() => showSearch(`tag:#${t}`)}>
                 {t}
@@ -133,9 +132,6 @@ export function NoteView({ tab, isActive }: { tab: Tab; isActive: boolean }) {
                   {showMap ? 'Text' : 'Map'}
                 </Button>
               ) : null}
-              {showMap ? null : <Button size="sm" variant="quiet" aria-pressed={tab.mode === 'reading'} onClick={() => setMode(tab.mode === 'reading' ? 'live' : 'reading')}>
-                {tab.mode === 'reading' ? 'Edit' : 'Read'}
-              </Button>}
             </span>
           </div>
         </header>

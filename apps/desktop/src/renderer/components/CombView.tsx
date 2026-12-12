@@ -43,8 +43,8 @@ export function LocalComb({ path }: { path: string | null }) {
   if (!path) return <EmptyState compact icon="comb" title="No note open">Open a note to see its comb.</EmptyState>;
   if (cells.length <= 1)
     return (
-      <EmptyState compact icon="comb" title="Nothing in this cell yet">
-        Link this note to another with [[ ]] and it joins the comb.
+      <EmptyState compact icon="comb" title="No linked notes">
+        Link this note to another note with [[ ]] to show it here.
       </EmptyState>
     );
   return (
@@ -102,8 +102,8 @@ export function GlobalComb() {
         {cells.length ? (
           <Comb cells={cells} cellSize={size} label="Comb of every note in the hive" />
         ) : (
-          <EmptyState title="Nothing in this cell yet" icon="comb" pattern>
-            {filter ? 'No notes match that filter.' : 'Write a few notes and link them with [[ ]] to build your comb.'}
+          <EmptyState title={filter ? 'No notes match' : 'No linked notes yet'} icon="comb" pattern>
+            {filter ? 'Change the filter to show more notes.' : 'Link notes with [[ ]] to show them here.'}
           </EmptyState>
         )}
       </div>

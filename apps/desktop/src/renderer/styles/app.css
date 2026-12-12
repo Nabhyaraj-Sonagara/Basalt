@@ -31,9 +31,6 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
 .workspace.no-right { grid-template-columns: 248px minmax(0, 1fr); }
 .workspace.no-left.no-right { grid-template-columns: minmax(0, 1fr); }
 .panes { display: grid; min-width: 0; min-height: 0; }
-.edge-toggles { position: absolute; right: var(--space-2); bottom: 30px; display: flex; gap: 2px; z-index: 5; opacity: .55; }
-.edge-toggles:hover { opacity: 1; }
-.workspace.no-status .edge-toggles { bottom: var(--space-1); }
 
 /* ---------- sidebar ---------- */
 .sidebar {
@@ -42,14 +39,28 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: var(--space-3) var(--space-2) 0;
-  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) 0;
+  gap: var(--space-1);
 }
-.hive-head { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-1); }
-.hive-name { flex: 1; min-width: 0; }
-.hive-name b { display: block; font: var(--type-ui-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hive-name small { display: block; font: var(--type-caption); color: var(--ink-muted); }
-.side-actions { display: flex; align-items: center; gap: 2px; }
+/* The hive name and switcher sit at the bottom of the sidebar, as the vault switcher does in Obsidian. */
+.hive-foot { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-1); border-top: 1px solid var(--line); }
+.hive-name {
+  flex: 1; min-width: 0; text-align: left;
+  background: none; border: 0; padding: 2px var(--space-1); border-radius: var(--radius-sm); cursor: pointer;
+  font: var(--type-ui-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hive-name:hover { background: var(--surface-hover); }
+/* File tree header: new note, new folder, sort, collapse all. */
+.files-head { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 0 var(--space-1); }
+.files-head-btn, .sidebar-toggle, .new-tab-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 0;
+  background: none; border: 0; border-radius: var(--radius-sm);
+  color: var(--ink-muted); cursor: pointer;
+}
+.files-head-btn:hover, .sidebar-toggle:hover, .new-tab-btn:hover { background: var(--surface-hover); color: var(--ink); }
+.new-tab-btn { font-size: 18px; line-height: 1; }
+.status-flash { margin-right: auto; color: var(--ink); }
 .side-views { display: flex; gap: 2px; border-bottom: 1px solid var(--line); padding: 0 var(--space-1); }
 .side-view {
   flex: 1;
@@ -102,6 +113,7 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
 .pane-tabs { display: flex; align-items: stretch; background: var(--surface-sunken); border-bottom: 1px solid var(--line); }
 .pane-tabs .bs-tabs { flex: 1; min-width: 0; border-bottom: 0; overflow-x: auto; scrollbar-width: none; }
 .pane-tab-actions { display: flex; align-items: center; gap: 2px; padding: 0 var(--space-2); }
+.pane-edge { display: flex; align-items: center; padding: 0 var(--space-1); }
 .pane-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .view-toolbar { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); background: var(--surface); flex-wrap: wrap; }
 .view-toolbar .bs-search { width: 300px; }
@@ -271,8 +283,6 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
 
 /* ---------- right panel ---------- */
 .right-panel { border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; min-height: 0; padding: var(--space-2) var(--space-2) 0; }
-/* Keep the panel's last controls (the assistant's Send/Stop) clear of the sidebar toggles in the corner. */
-.right-panel { padding-bottom: 36px; }
 .panel-title { font: var(--type-label); letter-spacing: var(--type-label-tracking); text-transform: uppercase; color: var(--ink-muted); padding: var(--space-3) var(--space-2) var(--space-2); }
 .panel-body { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--space-2) var(--space-4); display: flex; flex-direction: column; }
 .panel-body > .bs-empty { min-height: 200px; }
@@ -422,10 +432,8 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
 :root[data-ui-font="system"] { --font-sans: var(--font-ui-override); }
 .reading.prose, .note-view .prose { font-family: var(--editor-font, var(--font-serif)); font-size: var(--editor-size, 17px); line-height: var(--editor-line, 28px); }
 /* Toolbar and panel-tab icons follow the icon size setting. */
-.side-actions .bs-btn-icononly, .edge-toggles .bs-btn-icononly { width: calc(var(--icon-size) + 14px); height: calc(var(--icon-size) + 14px); }
-.side-actions .bs-btn-icononly svg, .edge-toggles .bs-btn-icononly svg, .side-view svg { width: var(--icon-size); height: var(--icon-size); }
+.side-view svg { width: var(--icon-size); height: var(--icon-size); }
 .side-view { height: calc(var(--icon-size) + 16px); }
-.side-actions { gap: 2px; flex-wrap: wrap; }
 .crest-btn { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; border-radius: var(--radius-md); }
 .crest-btn:hover .hive-crest { filter: brightness(1.05); transform: translateY(-1px); }
 .crest-btn:focus-visible { box-shadow: var(--focus-ring); outline: none; }
@@ -440,11 +448,6 @@ mark { background: var(--pollen); color: var(--on-honey); border-radius: var(--r
 .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line-strong); cursor: pointer; padding: 0; }
 .swatch.on { box-shadow: 0 0 0 2px var(--ink); }
 .swatch-custom { width: 30px; height: 30px; border: 0; background: none; padding: 0; cursor: pointer; }
-.toolbar-editor { display: grid; gap: 2px; padding: var(--space-2) var(--space-4) var(--space-4); }
-.toolbar-row { display: flex; align-items: center; gap: var(--space-2); padding: 2px 0; }
-.toolbar-row .name { flex: 1; }
-.toolbar-row .bs-btn { visibility: hidden; }
-.toolbar-row:hover .bs-btn, .toolbar-row:focus-within .bs-btn { visibility: visible; }
 .crest-pick { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .emoji-input { width: 64px; text-align: center; font-size: 18px; }
 .pad-row { padding: var(--space-3) var(--space-4); }
