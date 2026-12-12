@@ -324,15 +324,15 @@ function PluginPanels() {
  * them on in Settings → Appearance, or when a command opens them. Card info and Plugins
  * show only when they have content.
  */
-export const PANELS: { id: RightView; icon: IconName; label: string; group: 'core' | 'extra' | 'auto' | 'feature' }[] = [
+export const PANELS: { id: RightView; icon: IconName; label: string; group: 'core' | 'extra' | 'auto' }[] = [
   { id: 'backlinks', icon: 'backlinks', label: 'Backlinks', group: 'core' },
   { id: 'outline', icon: 'note', label: 'Outline', group: 'core' },
-  { id: 'outgoing', icon: 'wikilink', label: 'Outgoing links', group: 'core' },
+  { id: 'outgoing', icon: 'wikilink', label: 'Outgoing links', group: 'extra' },
   { id: 'properties', icon: 'tag', label: 'Properties', group: 'extra' },
   { id: 'comb', icon: 'comb', label: 'Comb', group: 'extra' },
   { id: 'related', icon: 'search', label: 'Related', group: 'extra' },
-  // Shown while the AI assistant is on (Settings → AI agent, or Settings → Plugins → Built-in).
-  { id: 'assistant', icon: 'highlight', label: 'Assistant', group: 'feature' },
+  // Opens by itself when you ask the AI (Mod+J, /Ask AI or right-click); can also stay in the bar.
+  { id: 'assistant', icon: 'highlight', label: 'Assistant', group: 'extra' },
   { id: 'card', icon: 'info', label: 'Card info', group: 'auto' },
   { id: 'plugins', icon: 'command', label: 'Plugins', group: 'auto' },
 ];
@@ -348,7 +348,6 @@ export function RightPanel() {
   const shown = (p: (typeof PANELS)[number]) => {
     if (!panelAllowed(p.id)) return false;
     if (p.id === view) return true;
-    if (p.group === 'feature') return true;
     if (p.group === 'core') return !hiddenPanels.includes(p.id);
     if (p.group === 'extra') return extraPanels.includes(p.id);
     return p.id === 'plugins' ? hasPluginPanels : hasCard;
@@ -374,8 +373,12 @@ export function RightPanel() {
             <Icon name={p.icon} size={16} label={p.label} />
           </button>
         ))}
+        <button type="button" className="side-view side-collapse" title="Hide right sidebar" aria-label="Hide right sidebar" onClick={() => setState({ rightOpen: false })}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
       </div>
-      <div className="panel-title">{PANELS.find((p) => p.id === view)?.label}</div>
       <div className="panel-body">{body()}</div>
     </aside>
   );

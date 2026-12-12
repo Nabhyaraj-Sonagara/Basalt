@@ -527,8 +527,8 @@ export function AgentSection() {
           label="AI assistant"
           description={
             assistantOn
-              ? 'On. Use it from the Ask AI button at the top right of a note, the Assistant panel, the “AI:” commands, the /Ask AI slash command, or right-click on selected text.'
-              : 'Off. The Ask AI button, the Assistant panel, the AI commands and the right-click actions are hidden. Your providers stay set up.'
+              ? 'On. Press ⌘J or Ctrl+J, type /Ask AI in a note, right-click selected text, or run an “AI:” command. The Assistant panel opens in the right sidebar.'
+              : 'Off. The Assistant panel, the AI commands and the right-click actions are hidden. Your providers stay set up.'
           }
         >
           <Toggle label="Turn the AI assistant on or off" checked={assistantOn} onChange={(v) => void setFeatureOn('assistant', v)} />

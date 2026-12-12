@@ -11,6 +11,8 @@ import { HexRoller } from './HexRoller';
 import { splitThinking } from '../lib/thinking';
 import { AI_ACTIONS, currentTarget, onAsk, putAnswer, takeAsk, type AskTarget } from '../lib/assistant';
 
+const HINTS = { note: ['ai-summarise', 'ai-links'], selection: ['ai-improve', 'ai-explain'] } as const;
+
 interface Msg {
   role: 'user' | 'assistant';
   content: string;
@@ -68,8 +70,8 @@ function AssistantMessage({ m, notePath }: { m: Msg; notePath: string | null }) 
     if (ref.current) ref.current.innerHTML = renderNoteHtml(text, notePath ?? '');
   }, [text, notePath]);
   const fenced = m.pending ? [] : markdownBlocks(text);
-  // A plain answer (no ```markdown block) can be put in the note as it is.
-  const blocks = fenced.length || m.pending || m.error || !text.trim() ? fenced : [text.trim()];
+  // A plain answer gets buttons only when it answers a selection (so it can replace it).
+  const blocks = fenced.length || m.pending || m.error || !text.trim() || !m.target?.text ? fenced : [text.trim()];
   const waiting = !!m.pending && (!text.trim() || thinking);
   const canReplace = !!m.target?.text && m.target.path === notePath;
   const replace = (b: string) => {
@@ -162,7 +164,7 @@ export function Assistant({ notePath }: { notePath: string | null }) {
     void api().ai.settings().then(setAiSettings);
     return onAsk(() => bump((n) => n + 1));
   }, []);
-  // A request from the Ask AI button, a command or the right-click menu (see lib/assistant.ts).
+  // A request from Mod+J, a command or the right-click menu (see lib/assistant.ts).
   useEffect(() => {
     if (!settings || !usableProviders(settings).length || !sendRef.current) return;
     const ask = takeAsk();
@@ -235,16 +237,15 @@ export function Assistant({ notePath }: { notePath: string | null }) {
       <div className="assistant-msgs" ref={scroller} aria-live="polite">
         {!msgs.length ? (
           <div className="assistant-hints">
-            <p className="muted">
-              {notePath ? 'Ask about this note or your whole hive, or pick an action. Answers link the notes they use, and drafts can go straight into the note.' : 'Ask about your whole hive. Open a note to use the note actions.'}
-            </p>
-            {notePath
-              ? AI_ACTIONS.filter((a) => a.needs === 'note' || selection.trim()).map((a) => (
-                  <button key={a.id} className="hint" onClick={() => void send(a.prompt)}>
-                    {a.name.replace(/^AI: /, '')}
-                  </button>
-                ))
-              : null}
+            <p className="muted">Ask about this note or your whole hive. Answers link the notes they use.</p>
+            {/* Three quiet hints, as before: the selection actions when text is selected. */}
+            {(notePath ? HINTS[selection.trim() ? 'selection' : 'note'] : [])
+              .map((id) => AI_ACTIONS.find((a) => a.id === id)!)
+              .map((a) => (
+                <button key={a.id} className="hint" onClick={() => void send(a.prompt)}>
+                  {a.name.replace(/^AI: /, '')}
+                </button>
+              ))}
             <button className="hint" onClick={() => setInput('Draft a follow-up note with next steps')}>
               Draft a follow-up note with next steps
             </button>

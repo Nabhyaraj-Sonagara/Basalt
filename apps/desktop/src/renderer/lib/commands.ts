@@ -119,6 +119,7 @@ export const COMMANDS: Command[] = [
   { id: 'right', name: 'Toggle right sidebar', icon: 'backlinks', hotkey: 'Mod+Shift+R', run: () => setState((s) => ({ rightOpen: !s.rightOpen })) },
   { id: 'backlinks', name: 'Show backlinks', icon: 'backlinks', run: () => setState({ rightOpen: true, rightView: 'backlinks' }) },
   { id: 'outline', name: 'Show outline', icon: 'note', run: () => setState({ rightOpen: true, rightView: 'outline' }) },
+  { id: 'outgoing', name: 'Show outgoing links', icon: 'wikilink', run: () => setState({ rightOpen: true, rightView: 'outgoing' }) },
   { id: 'properties', name: 'Show properties', icon: 'tag', run: () => setState({ rightOpen: true, rightView: 'properties' }) },
   { id: 'related', name: 'Show related notes', icon: 'wikilink', run: () => setState({ rightOpen: true, rightView: 'related' }) },
   { id: 'assistant', name: 'Ask the assistant', icon: 'highlight', hotkey: 'Mod+J', run: () => askAssistant() },
