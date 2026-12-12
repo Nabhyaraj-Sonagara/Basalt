@@ -402,7 +402,9 @@ await step('spellcheck setting turns on the spellchecker; about page shows the v
 await step('customize: bigger icons, an accent colour, an extra panel and the hive crest', async () => {
   const iconWidth = () => page.locator('.sidebar .side-view svg').first().evaluate((el) => el.getBoundingClientRect().width);
   assert.equal(await page.locator('.side-actions').count(), 0, 'no toolbar row under the hive name');
-  assert.ok(await page.locator('.files-head button[aria-label="Collapse all folders"]').isVisible());
+  // An earlier step left the sidebar on Search. The file tree header shows only on Files.
+  await page.locator('.sidebar .side-view[title="Files"]').click();
+  assert.ok(await page.locator('.files-head button[aria-label="Collapse all folders"]').isVisible(), 'the file tree header shows');
   assert.equal(await page.locator('.right-panel [title="Related"]').count(), 0, 'extra panels are off by default');
   assert.equal(Math.round(await iconWidth()), 20);
   assert.ok(await page.locator('.sidebar .hive-crest').isVisible());
