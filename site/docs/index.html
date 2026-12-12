@@ -124,6 +124,7 @@
           </div>
           <h3 id="updates">Updates</h3>
           <p>Basalt will receive regular updates; if you have the Basalt app, open settings (or the command palette with <kbd>Ctrl/Cmd</kbd>+<kbd>P</kbd>), and go to updates to check for updates. You can install these from the site or by re-running the install command.</p>
+          <p>If Basalt starts but shows no window, quit it and open it again. Basalt writes each start to a log file, <code>logs/main.log</code> in its app data folder. Add that file when you report the problem.</p>
         </section>
 
         <!-- ───────────────────────────── Hives ───────────────────────────── -->
@@ -177,12 +178,14 @@
 <li>A note can be shown in three ways: <b>Live preview</b>, where Markdown syntax is visible only around the cursor; <b>Source</b>, which shows all syntax; and <b>Reading view</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>E</kbd>). Set the default in <b>Settings → Editor</b>.</li>
 </ul>
 <h4>Right sidebar</h4>
+<p>The right sidebar is kept quiet. By default it shows only <b>Backlinks</b> and <b>Outline</b>. The other panels open when you run their command, such as <b>Show outgoing links</b> or <b>Ask the assistant</b>. To keep a panel in the sidebar, turn it on in <b>Settings → Appearance → Panels</b>. <b>Card info</b> and <b>Plugins</b> show only when they have something to show. The last button in the panel bar, <b>Hide right sidebar</b>, closes the sidebar. <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> opens it again.</p>
 <div class="table-wrap">
 <table>
 <thead><tr><th>Panel</th><th>What it shows</th></tr></thead>
 <tbody>
 <tr><td>Backlinks</td><td>Notes that link to this one, with the linking line. Also unlinked mentions, which you can turn into links in one click.</td></tr>
 <tr><td>Outline</td><td>The note's headings. Click one to jump to it.</td></tr>
+<tr><td>Outgoing links</td><td>The notes that this note links to.</td></tr>
 <tr><td>Properties</td><td>The note's frontmatter as a form you can edit.</td></tr>
 <tr><td>Comb</td><td>The local comb: this note in the middle, linked notes in rings around it.</td></tr>
 <tr><td>Related</td><td>Notes with a similar meaning, including notes you have not linked.</td></tr>
@@ -500,14 +503,28 @@
         <!-- ───────────────────────────── AI agent ───────────────────────────── -->
         <section id="ai-agent">
 <h2>AI agent</h2>
-<p>The AI agent is the assistant built into Basalt. Open it with <b>Ask the assistant</b> (<kbd>Ctrl/Cmd</kbd>+<kbd>J</kbd>) or the <b>Assistant</b> panel. It reads the note you're in, your selection and related notes from the hive, then answers with links to the notes it used. It can also draw mind maps and diagrams. You connect it to a model in <b>Settings → AI agent</b>.</p>
+<p>The AI agent is the assistant built into Basalt. It reads the note you're in, your selection and related notes from the hive, then answers with links to the notes it used. It can also draw mind maps and diagrams. You connect it to a model in <b>Settings → AI agent</b>.</p>
+<h3 id="use-assistant">Use the assistant on your notes</h3>
+<p>The assistant is on by default. To turn it on or off, use the <b>AI assistant</b> switch at the top of <b>Settings → AI agent</b>. When it is on, you can use it in these ways. Each one opens the <b>Assistant</b> panel in the right sidebar.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Way</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><kbd>Ctrl/Cmd</kbd>+<kbd>J</kbd></td><td><b>Ask the assistant</b> about the open note.</td></tr>
+<tr><td><b>/Ask AI</b></td><td>Type <kbd>/</kbd> in a note and pick <b>Ask AI</b>.</td></tr>
+<tr><td>Right-click selected text</td><td><b>Ask AI About Selection</b>, <b>Improve Writing with AI</b> or <b>Explain with AI</b>.</td></tr>
+<tr><td>Command palette</td><td>The <b>AI:</b> commands: <b>Summarise this note</b>, <b>Improve the selected text</b>, <b>Explain the selected text</b>, <b>Continue writing this note</b> and <b>Suggest links for this note</b>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>When the assistant is off, Basalt hides the Assistant panel, the AI commands, the slash item and the right-click actions. Your providers and keys stay set up. You can also turn it off for one hive only, in <b>Settings → Plugins → Built-in</b>.</p>
 <div class="callout tip"><p><span class="title">AI agent or Connect with MCP?</span>Use the <b>AI agent</b> to chat inside Basalt with a model you connect here. Use <a href="#connect-with-mcp">Connect with MCP</a> to work in Claude Desktop, Claude Code or Codex on the plan you already pay for.</p></div>
 <figure>
 <img alt="Settings, AI agent tab, showing the agent model, Add provider, OpenRouter and local models" height="860" loading="lazy" src="../screenshots/ai-agent-settings.png" width="1360"/>
 <figcaption>Settings → AI agent.</figcaption>
 </figure>
 <h3 id="assistant-panel">The assistant panel</h3>
-<p>The panel has these controls.</p>
+<p>When the panel is empty, it shows a few actions that you can click to start, such as summarising the note or suggesting links. The panel has these controls.</p>
 <div class="table-wrap">
 <table>
 <thead><tr><th>Control</th><th>What it does</th></tr></thead>
@@ -519,6 +536,7 @@
 <tr><td>Clear</td><td>Starts a new conversation.</td></tr>
 <tr><td>Insert into note</td><td>Puts a drafted block into the open note at the cursor.</td></tr>
 <tr><td>Save as new note</td><td>Saves a drafted block as a new note and opens it.</td></tr>
+<tr><td>Replace selection</td><td>Shown after you ask about selected text. Puts the answer in place of that text.</td></tr>
 </tbody>
 </table>
 </div>
@@ -528,6 +546,7 @@
 <table>
 <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
 <tbody>
+<tr><td>AI assistant</td><td>Turns the assistant on or off. Off hides the Assistant panel, the AI commands and the right-click actions. Your providers stay set up.</td></tr>
 <tr><td>Agent model</td><td>The provider the assistant uses by default. It reads <b>Add provider…</b> until you set one up.</td></tr>
 <tr><td>Prefer the AI app you already pay for?</td><td>Links to <a href="#connect-with-mcp">Connect with MCP</a>.</td></tr>
 <tr><td>Add a provider</td><td>Opens the <a href="#add-provider">add-provider dialog</a>.</td></tr>
@@ -761,11 +780,26 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
 <img alt="A plugin's panel in the right sidebar showing a word goal" height="860" loading="lazy" src="../screenshots/plugin-panel.png" width="1360"/>
 </figure>
 <h3 id="plugin-settings">Settings → Plugins</h3>
+<p>The tab has three parts: <b>Installed</b>, <b>Browse</b> and <b>Built-in</b>.</p>
 <ul>
-<li><b>Install from a folder</b> → <b>Choose folder…</b> copies a plugin into the hive.</li>
-<li><b>Plugins folder</b> → <b>Reload</b> picks up plugins you or your AI agent added to the folder by hand.</li>
-<li>Each plugin has a toggle. Plugins start off. Before you turn one on, Basalt shows what it can do and asks you to confirm. If a new version asks for more permissions, Basalt pauses the plugin until you turn it back on.</li>
+<li><b>Installed</b> lists the plugins in this hive. Each plugin has a toggle. Plugins start off. Before you turn one on, Basalt shows what it can do and asks you to confirm. If a new version asks for more permissions, Basalt pauses the plugin until you turn it back on. <b>Install from a folder</b> → <b>Choose folder…</b> copies a plugin into the hive. <b>Plugins folder</b> → <b>Reload</b> picks up plugins you or your AI agent added to the folder by hand.</li>
+<li><b>Browse</b> is the plugin marketplace. See <a href="#marketplace">The plugin marketplace</a>.</li>
+<li><b>Built-in</b> lists parts of Basalt that you can turn off for this hive: the AI assistant, flashcards, daily notes, Comb view, canvas, mind maps, HTML pages, note tables, related notes, Connect with MCP and sync. A part that is off hides its commands, panels and settings page. Your notes do not change. The hive keeps this choice in <code>.basalt/features.json</code>.</li>
 </ul>
+<h3 id="marketplace">The plugin marketplace</h3>
+<p><b>Settings → Plugins → Browse</b> lists the plugins in the Basalt repository. Search by name, then click <b>Install</b>. The plugin goes into <code>.basalt/plugins/</code> and starts off, the same as a plugin from a folder. When the list has a newer version of a plugin you have, the button shows <b>Update to vX</b>.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Plugin</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td>Open tasks</td><td>A panel that lists every unchecked task in your hive. Click a task to open its note.</td></tr>
+<tr><td>Reading time</td><td>Shows the reading time and word count of the open note in the status bar.</td></tr>
+<tr><td>Table of contents</td><td>Adds <b>Insert table of contents</b>, which writes a linked list of the note's headings at the cursor.</td></tr>
+<tr><td>Word goal</td><td>Shows progress toward a word goal in the status bar, and lists your longest notes in a panel.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Basalt checks each install. It downloads files only from GitHub, and it refuses a plugin if a file does not match the checksum in the list. If an install fails, the version you had stays as it was. To add a plugin to the list, see <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/blob/main/docs/plugins.md#the-plugin-marketplace">docs/plugins.md</a>.</p>
 <h3 id="plugin-sandbox">The sandbox and permissions</h3>
 <p>Plugins run in sandboxed frames with no internet access and no access to Basalt, the disk or other frames. A plugin loads its own files by relative path. Everything else goes through the <code>basalt</code> SDK, which checks each call against the plugin's permissions: <code>read</code> to read notes, <code>write</code> to create and change them. Plugins cannot read or write anything in <code>.basalt/</code>.</p>
 <pre><code>{
@@ -790,12 +824,12 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
 <tr><td>Editor</td><td>Default view for new tabs (live preview, source or reading), readable line length, spellcheck, Vim key bindings, slash commands.</td></tr>
 <tr><td>Files and links</td><td>Folder for new notes, folder for attachments, update links when renaming, file recovery snapshot interval.</td></tr>
 <tr><td>Daily notes and templates</td><td>Daily notes folder, date format and template; templates folder; unique note name format.</td></tr>
-<tr><td>Appearance</td><td>Theme (Comb, Basalt or follow the system), accent colour, interface and note fonts, text size, line width, density, icon size; sidebar toolbar buttons; which sidebar tabs, panels and status-bar items show; this hive's crest colour or emoji; export, import and reset themes; CSS snippets.</td></tr>
+<tr><td>Appearance</td><td>Theme (Comb, Basalt or follow the system), accent colour, interface, note and heading fonts, text size, line width, density, icon size; sidebar toolbar buttons; which sidebar tabs, panels and status-bar items show; this hive's crest colour or emoji; export, import and reset themes; CSS snippets.</td></tr>
 <tr><td>Flashcards</td><td>Which notes have cards (tagged or all), when the next day starts, how far to learn ahead, and the Default preset: limits, scheduling, order, siblings, leeches and the timer. See <a href="#deck-options">Deck options and presets</a>.</td></tr>
 <tr><td>Hotkeys</td><td>Every command with its shortcut. Click one and press the new keys to rebind it.</td></tr>
-<tr><td>AI agent</td><td>See <a href="#ai-agent">AI agent</a>.</td></tr>
+<tr><td>AI agent</td><td>The AI assistant switch, providers and models. See <a href="#ai-agent">AI agent</a>.</td></tr>
 <tr><td>Connect with MCP</td><td>See <a href="#connect-with-mcp">Connect with MCP</a>.</td></tr>
-<tr><td>Plugins</td><td>See <a href="#plugins">Plugins</a>.</td></tr>
+<tr><td>Plugins</td><td>Installed plugins, the marketplace and the built-in features you can turn off. See <a href="#plugins">Plugins</a>.</td></tr>
 <tr><td>Sync</td><td>See <a href="#sync">Sync</a>.</td></tr>
 <tr><td>About and updates</td><td>Version, Check for updates, Documentation (this page) and the website.</td></tr>
 </tbody>
@@ -804,6 +838,8 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
 <figure>
 <img alt="Settings, Appearance tab, with accent colours and fonts" height="860" loading="lazy" src="../screenshots/appearance-settings.png" width="1360"/>
 </figure>
+<h3 id="heading-font">Heading font</h3>
+<p>Headings use Bricolage Grotesque by default. To change them, use <b>Settings → Appearance → Heading font</b>. You can pick Hanken Grotesk, Literata, the system font, JetBrains Mono or the same font as your notes. To use another font on your computer, pick <b>A font on this computer…</b> and type its name, for example Georgia. The heading font applies to note headings and to the titles in Basalt, and it is saved with exported themes.</p>
 <h3 id="themes">Themes and snippets</h3>
 <p><b>Export this look</b> saves your theme, accent, fonts and sizes as a <code>.basalt-theme.json</code> file you can share. <b>Import a theme</b> loads one. <b>Reset to Basalt's defaults</b> undoes all changes. For other changes, put CSS files in <code>.basalt/snippets/</code>, turn them on under <b>CSS snippets</b>, and select <b>Reload snippets</b> after you edit them.</p>
 </section>
@@ -838,7 +874,7 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
 </tbody>
 </table>
 </div>
-<p>Many commands have no default shortcut. Find them in the palette or bind your own in <b>Settings → Hotkeys</b>. Examples: Study flashcards, Browse flashcards, Flashcard statistics, Show card info, Generate flashcards from this note, Add image occlusion cards, New canvas, New HTML page, New mind map, New folder, New unique note, Open a table of notes, Edit in live preview, Edit as source, Show backlinks, Show outline, Show properties, Show related notes, Use the Comb theme (light), Use the Basalt theme (dark), Switch light and dark theme, Edit hotkeys, AI agent settings, Connect your AI app (MCP), Open file recovery, Open a random note, Check for updates and Show updates.</p>
+<p>Many commands have no default shortcut. Find them in the palette or bind your own in <b>Settings → Hotkeys</b>. Examples: Study flashcards, Browse flashcards, Flashcard statistics, Show card info, Generate flashcards from this note, Add image occlusion cards, New canvas, New HTML page, New mind map, New folder, New unique note, Open a table of notes, Edit in live preview, Edit as source, Show backlinks, Show outline, Show outgoing links, Show properties, Show related notes, Use the Comb theme (light), Use the Basalt theme (dark), Switch light and dark theme, Edit hotkeys, AI agent settings, Connect your AI app (MCP), Open file recovery, Open a random note, Check for updates and Show updates.</p>
 </section>
 
         <!-- ───────────────────────────── Design ───────────────────────────── -->
@@ -879,7 +915,7 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
 <table>
 <thead><tr><th>Typeface</th><th>Job</th><th>Why this one</th></tr></thead>
 <tbody>
-<tr><td>Bricolage Grotesque</td><td>Note titles, headings and marketing</td><td>Heavy and slightly irregular, like cut stone. That irregularity gives headings character but would tire the eye in a paragraph, so it is limited to headings.</td></tr>
+<tr><td>Bricolage Grotesque</td><td>Note titles, headings and marketing</td><td>Heavy and slightly irregular, like cut stone. That irregularity gives headings character but would tire the eye in a paragraph, so it is limited to headings. You can change it in <a href="#heading-font">Settings → Appearance → Heading font</a>.</td></tr>
 <tr><td>Hanken Grotesk</td><td>The whole interface: sidebar, tabs, buttons, menus and labels</td><td>An even, plain grotesque that stays legible at small sizes, so the interface does not compete with your notes.</td></tr>
 <tr><td>Literata</td><td>The text you write, in the editor and reading view</td><td>A serif designed for long reading on screens. A serif body makes notes read like a book and sets your writing apart from the interface.</td></tr>
 <tr><td>JetBrains Mono</td><td>Code blocks, inline code, source mode and key hints</td><td>A monospaced face with distinct shapes for similar characters such as <code>0 O</code> and <code>1 l I</code>, which matters in links, paths and code.</td></tr>
