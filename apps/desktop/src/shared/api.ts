@@ -124,6 +124,49 @@ export interface PluginManifest {
   permissions: PluginPermission[];
   main: string;
   panel?: string;
+  /** Set for an Obsidian community plugin (run through Basalt's Obsidian API layer). */
+  obsidian?: ObsidianInfo;
+}
+
+/** How likely an Obsidian plugin is to work in Basalt, from a look at its code. */
+export type ObsidianSupport = 'likely' | 'partial' | 'unlikely';
+
+export interface ObsidianInfo {
+  minAppVersion?: string;
+  isDesktopOnly: boolean;
+  /** Has styles.css. */
+  styles: boolean;
+  support: ObsidianSupport;
+  /** What the plugin uses that Basalt doesn't have, in words a person understands. */
+  gaps: string[];
+  /** Where it came from, when installed from Obsidian's plugin list. */
+  source?: ObsidianSource;
+}
+
+export interface ObsidianSource {
+  /** GitHub "owner/name". */
+  repo: string;
+  version: string;
+  /** SHA-256 of each file as installed. */
+  files: Record<string, string>;
+  /** "github": every file matched the checksum GitHub publishes for the release. "none": GitHub published none. */
+  verified: 'github' | 'none';
+  installedAt: number;
+}
+
+/** A plugin in Obsidian's community plugin list. */
+export interface ObsidianCatalogEntry {
+  id: string;
+  name: string;
+  author: string;
+  description: string;
+  /** GitHub "owner/name". */
+  repo: string;
+  downloads: number;
+  /** When its last release came out (ms), if known. */
+  updated: number;
+  /** False when its id can't be a Basalt plugin folder (capital letters, underscores, too long). */
+  installable: boolean;
 }
 
 /** A plugin in the marketplace (plugins/registry.json in the Basalt repository). */
@@ -340,6 +383,10 @@ export interface BasaltApi {
     catalog(refresh?: boolean): Promise<CatalogEntry[]>;
     /** Downloads a marketplace plugin into this hive (checking every file's hash); resolves with its id. It starts off. */
     installFromCatalog(id: string): Promise<string>;
+    /** One page of Obsidian's community plugin list, most downloaded first ("" searches all). */
+    obsidianCatalog(query: string, offset: number, limit: number, refresh?: boolean): Promise<{ total: number; entries: ObsidianCatalogEntry[] }>;
+    /** Downloads an Obsidian plugin from its author's GitHub release into this hive; resolves with its id. It starts off. */
+    installObsidian(id: string): Promise<string>;
   };
   connect: {
     status(): Promise<ConnectStatus[]>;

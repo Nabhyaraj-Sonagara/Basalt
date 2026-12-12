@@ -15,6 +15,9 @@ export function editorFor(tabId: string): EditorView | undefined {
   return views.get(tabId);
 }
 
+/** Called after an editor's text or selection changes (for Obsidian plugins), with its tab id. */
+export const editorListeners = new Set<(tabId: string) => void>();
+
 interface Props {
   tabId: string;
   path: string;
@@ -89,6 +92,7 @@ export function Editor({ tabId, path, mode, line, focus }: Props) {
               pendingSave.current = window.setTimeout(flush, 350);
             }
             if (u.selectionSet || u.docChanged) {
+              for (const l of editorListeners) l(tabId);
               const sel = u.state.selection.main;
               const selected = sel.empty ? '' : u.state.sliceDoc(sel.from, sel.to);
               if (selected !== getState().selection) setState({ selection: selected });
