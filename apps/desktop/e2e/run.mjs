@@ -742,7 +742,7 @@ await step('Obsidian plugins: settings, commands, editor, dialog and view throug
   await options.locator('.setting-item-name', { hasText: 'Greeting' }).waitFor({ timeout: 10000 });
   await shot('25b-obsidian-settings');
   await page.keyboard.press('Escape');
-  await page.waitForSelector(`${frame}:not(.obsidian-shown)`);
+  await page.waitForSelector(`${frame}:not(.obsidian-shown)`, { state: 'attached' });
 
   await page.waitForFunction(() => /^sample(: Welcome| ready)$/.test(document.querySelector('.plugin-status[data-plugin="basalt-obsidian-sample"]')?.textContent ?? ''), null, { timeout: 10000 });
   await palette('Obsidian sample: Say hello');
@@ -761,7 +761,7 @@ await step('Obsidian plugins: settings, commands, editor, dialog and view throug
   await options.locator('.sample-modal-text', { hasText: 'Hello from the sample' }).waitFor({ timeout: 5000 });
   await shot('25c-obsidian-dialog');
   await options.locator('button:has-text("Close")').click();
-  await page.waitForSelector(`${frame}:not(.obsidian-shown)`);
+  await page.waitForSelector(`${frame}:not(.obsidian-shown)`, { state: 'attached' });
 
   // A view opens in the right sidebar.
   await palette('Obsidian sample: Open view');
