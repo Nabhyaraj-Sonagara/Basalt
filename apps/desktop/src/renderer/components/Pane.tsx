@@ -27,7 +27,7 @@ function EmptyTab() {
   return (
     <div className="empty-tab">
       <EmptyState
-        title="Nothing in this cell yet"
+        title="No note open"
         pattern
         actions={
           <>
@@ -40,7 +40,7 @@ function EmptyTab() {
           </>
         }
       >
-        Start a note, or pick up where you left off.
+        Create a note, or open a recent note.
       </EmptyState>
       {recent.length ? (
         <ul className="recent-notes">
@@ -159,9 +159,28 @@ function View({ tab, paneId, isActive }: { tab: Tab; paneId: string; isActive: b
   }
 }
 
+/** Shows or hides a sidebar. The icon is a panel outline with the open side filled. */
+function SidebarToggle({ side, open }: { side: 'left' | 'right'; open: boolean }) {
+  const label = `${open ? 'Hide' : 'Show'} ${side} sidebar`;
+  return (
+    <button type="button" className={`sidebar-toggle${open ? ' on' : ''}`} aria-label={label} title={label} aria-pressed={open} onClick={() => setState((s) => (side === 'left' ? { leftOpen: !s.leftOpen } : { rightOpen: !s.rightOpen }))}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d={side === 'left' ? 'M9 4v16' : 'M15 4v16'} />
+      </svg>
+    </button>
+  );
+}
+
 export function Pane({ pane }: { pane: PaneState }) {
   const isActive = useStore((s) => s.activePane === pane.id);
   const multi = useStore((s) => s.panes.length > 1);
+  // The sidebar toggles sit in the top corners: left in the first pane, right in the last pane.
+  const isFirst = useStore((s) => s.panes[0]?.id === pane.id);
+  const isLast = useStore((s) => s.panes[s.panes.length - 1]?.id === pane.id);
+  const popout = useStore((s) => !!s.popout);
+  const leftOpen = useStore((s) => s.leftOpen);
+  const rightOpen = useStore((s) => s.rightOpen);
   useStore((s) => s.notesByPath); // re-render titles after renames
   const active = pane.tabs.find((t) => t.id === pane.active) ?? pane.tabs[0];
   return (
@@ -185,6 +204,11 @@ export function Pane({ pane }: { pane: PaneState }) {
           }
         }}
       >
+        {isFirst && !popout ? (
+          <div className="pane-edge left">
+            <SidebarToggle side="left" open={leftOpen} />
+          </div>
+        ) : null}
         <Tabs
           tabs={pane.tabs.map((t) => ({ id: t.id, title: tabTitle(t), pinned: t.pinned }))}
           active={active?.id}
@@ -194,19 +218,19 @@ export function Pane({ pane }: { pane: PaneState }) {
           }}
         />
         <div className="pane-tab-actions">
-          {active ? (
-            <Button size="sm" variant="quiet" icon="close" aria-label="Close tab" onClick={() => closeTab(pane.id, active.id)} />
-          ) : null}
-          <Button
-            size="sm"
-            variant="quiet"
-            icon="new-note"
+          <button
+            type="button"
+            className="new-tab-btn"
             aria-label="New tab"
+            title="New tab"
             onClick={() => {
               const t: Tab = { id: `t${Date.now()}`, kind: 'empty', path: null, mode: 'live', history: [], hIndex: -1 };
               setState((s) => ({ panes: s.panes.map((p) => (p.id === pane.id ? { ...p, tabs: [...p.tabs, t], active: t.id } : p)), activePane: pane.id }));
             }}
-          />
+          >
+            +
+          </button>
+          {isLast && !popout ? <SidebarToggle side="right" open={rightOpen} /> : null}
         </div>
       </div>
       <div className="pane-body">{active ? <View key={active.id} tab={active} paneId={pane.id} isActive={isActive} /> : null}</div>

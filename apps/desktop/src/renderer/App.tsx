@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@basalt/ui';
 import { Sidebar } from './components/Sidebar';
 import { Pane } from './components/Pane';
 import { RightPanel } from './components/RightPanel';
@@ -35,8 +34,12 @@ function StatusBar() {
     [],
   );
   const words = selection ? (selection.match(/\S+/g) ?? []).length : note?.wordCount;
+  const flash = useStore((s) => s.flash);
   return (
     <footer className="status-bar">
+      <span className="status-flash" role="status" aria-live="polite">
+        {flash?.text ?? ''}
+      </span>
       {indexing ? <span>{indexing}</span> : null}
       {note ? (
         <>
@@ -107,10 +110,6 @@ function Workspace() {
         ))}
       </main>
       {rightOpen ? <RightPanel /> : null}
-      <div className="edge-toggles" hidden={popout}>
-        <Button size="sm" variant="quiet" icon="folder" aria-label={leftOpen ? 'Hide left sidebar' : 'Show left sidebar'} onClick={() => setState((s) => ({ leftOpen: !s.leftOpen }))} />
-        <Button size="sm" variant="quiet" icon="backlinks" aria-label={rightOpen ? 'Hide right sidebar' : 'Show right sidebar'} onClick={() => setState((s) => ({ rightOpen: !s.rightOpen }))} />
-      </div>
       {statusBar ? <StatusBar /> : null}
     </div>
   );

@@ -32,7 +32,7 @@ export async function openHive(path: string, create = false): Promise<void> {
     applySnapshot(snap);
     const [bookmarks, workspace, hotkeys, snippets, appearance] = await Promise.all([
       api().hive.readConfig<Bookmark[]>('bookmarks.json'),
-      api().hive.readConfig<{ panes: PaneState[]; activePane: string; leftView?: string; rightView?: string }>('workspace.json'),
+      api().hive.readConfig<{ panes: PaneState[]; activePane: string; leftView?: string; rightView?: string; leftOpen?: boolean; rightOpen?: boolean }>('workspace.json'),
       api().hive.readConfig<Record<string, string>>('hotkeys.json'),
       api().hive.snippets(),
       api().hive.readConfig<HiveAppearance>('appearance.json'),
@@ -57,6 +57,8 @@ export async function openHive(path: string, create = false): Promise<void> {
       expanded: new Set(),
       ...(workspace?.leftView ? { leftView: workspace.leftView as never } : {}),
       ...(workspace?.rightView ? { rightView: workspace.rightView as never } : {}),
+      ...(typeof workspace?.leftOpen === 'boolean' ? { leftOpen: workspace.leftOpen } : {}),
+      ...(typeof workspace?.rightOpen === 'boolean' ? { rightOpen: workspace.rightOpen } : {}),
     });
   } catch (err) {
     errorToast("Couldn't open that folder", err);
@@ -105,6 +107,8 @@ export function scheduleWorkspaceSave(): void {
       activePane: s.activePane,
       leftView: s.leftView,
       rightView: s.rightView,
+      leftOpen: s.leftOpen,
+      rightOpen: s.rightOpen,
     });
   }, 600);
 }
