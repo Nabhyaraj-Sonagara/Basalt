@@ -33,6 +33,7 @@ import { PAGE_CSP, PAGE_SCHEME, pageResponse } from './pages';
 import { PLUGIN_CSP, PLUGIN_SCHEME, listPlugins, parseManifest, pluginResponse } from './plugins';
 import { logLine, withTimeout } from './log';
 import { REGISTRY_URL, installEntry, loadRegistry, type Fetcher, type RegistryEntry } from './marketplace';
+import { installObsidianPlugin, loadCommunityList, searchCommunityList, type ObsidianCatalogEntry, type ObsidianFetcher } from './obsidian';
 
 const isDev = !!process.env.ELECTRON_RENDERER_URL;
 const here = import.meta.dirname;
@@ -423,6 +424,15 @@ const pluginsDir = () => join(requireHive().root, CONFIG_DIR, 'plugins');
 let catalog: { at: number; list: RegistryEntry[] } | null = null;
 const registrySource = () => process.env.BASALT_PLUGIN_REGISTRY || REGISTRY_URL;
 const fetchRaw: Fetcher = (url) => net.fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
+const fetchGithub: ObsidianFetcher = (url, init) => net.fetch(url, { cache: 'no-store', headers: init?.headers, signal: AbortSignal.timeout(30_000) });
+// Obsidian's community plugin list (see obsidian/). BASALT_OBSIDIAN_LIST may point at a local copy, for tests.
+let obsidianList: { at: number; list: ObsidianCatalogEntry[] } | null = null;
+async function communityList(refresh?: boolean): Promise<ObsidianCatalogEntry[]> {
+  if (!refresh && obsidianList && Date.now() - obsidianList.at < 60 * 60_000) return obsidianList.list;
+  const list = await loadCommunityList(fetchGithub, process.env.BASALT_OBSIDIAN_LIST || undefined);
+  obsidianList = { at: Date.now(), list };
+  return list;
+}
 
 function handle(channel: string, fn: (this: Electron.IpcMainInvokeEvent, ...args: any[]) => unknown) {
   ipcMain.handle(channel, async (e, ...args) => {
@@ -562,6 +572,13 @@ function registerIpc() {
     const entry = list.find((e) => e.id === String(id));
     if (!entry) throw new Error('That plugin is no longer in the plugin list.');
     return installEntry(pluginsDir(), entry, fetchRaw, /^https:\/\//.test(source) ? undefined : dirname(dirname(resolve(source))));
+  });
+  handle('plugins:obsidianCatalog', async (query: string, offset: number, limit: number, refresh?: boolean) => searchCommunityList(await communityList(refresh === true), String(query ?? ''), Number(offset) || 0, Number(limit) || 50));
+  handle('plugins:installObsidian', async (id: string) => {
+    const entry = (await communityList()).find((e) => e.id === String(id));
+    if (!entry) throw new Error("That plugin is no longer in Obsidian's plugin list.");
+    await installObsidianPlugin(pluginsDir(), entry, fetchGithub);
+    return entry.id;
   });
   handle('plugins:reveal', async () => {
     await fs.mkdir(pluginsDir(), { recursive: true });

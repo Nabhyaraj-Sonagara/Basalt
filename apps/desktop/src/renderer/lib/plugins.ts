@@ -8,6 +8,7 @@ import { api, createNote, errorToast, openPath } from './actions';
 import { COMMANDS } from './commands';
 import { activeTab, getState, setState, subscribe, toast } from './store';
 import { editorFor } from '../components/Editor';
+import { editorSnapshot, forgetObsidian, obsidianFrameStarted, obsidianHandlers, obsidianHiveChanged } from './obsidianHost';
 
 export const PLUGIN_SANDBOX = 'allow-scripts';
 export const pluginUrl = (id: string, file = '') => `basalt-plugin://${id}/${file.split('/').map(encodeURIComponent).join('/')}`;
@@ -63,6 +64,7 @@ function stop(id: string): void {
   if (r.frame.contentWindow) windows.delete(r.frame.contentWindow);
   r.frame.remove();
   running.delete(id);
+  forgetObsidian(id);
   setState((s) => {
     const { [id]: _gone, ...rest } = s.pluginStatus;
     return { pluginStatus: rest };
@@ -80,10 +82,16 @@ function start(manifest: PluginManifest): void {
   if (frame.contentWindow) windows.set(frame.contentWindow, manifest.id);
   frame.src = pluginUrl(manifest.id);
   running.set(manifest.id, { manifest, frame, commands: new Set() });
+  if (manifest.obsidian) obsidianFrameStarted(manifest.id);
 }
 
 /** Reads .basalt/plugins and starts the enabled ones (again). Call when a hive opens. */
+let watchingFiles = false;
 export async function loadPlugins(): Promise<void> {
+  if (!watchingFiles) {
+    watchingFiles = true;
+    api().hive.onChange(obsidianHiveChanged);
+  }
   for (const id of [...running.keys()]) stop(id);
   if (!getState().hive) return setState({ plugins: [], pluginsEnabled: {} });
   const [list, cfg] = await Promise.all([api().plugins.list(), api().hive.readConfig<Config>(CONFIG)]);
@@ -179,7 +187,14 @@ const HANDLERS: Record<string, Handler> = {
         id: cmdId,
         name,
         icon: 'command',
-        run: () => r.frame.contentWindow?.postMessage({ basalt: 1, event: 'command', command: local }, '*'),
+        // Obsidian commands get the editor's copy of the note, so they edit what you see.
+        run: () =>
+          r.frame.contentWindow?.postMessage(
+            r.manifest.obsidian && getState().pluginsEnabled[id]?.includes('read')
+              ? { basalt: 1, event: 'command', command: local, data: { editor: editorSnapshot() } }
+              : { basalt: 1, event: 'command', command: local },
+            '*',
+          ),
       });
     r.commands.add(cmdId);
     return true;
@@ -296,6 +311,18 @@ const HANDLERS: Record<string, Handler> = {
     return true;
   },
 };
+
+Object.assign(
+  HANDLERS,
+  obsidianHandlers({
+    frameOf: (id) => running.get(id)?.frame,
+    manifestOf: (id) => running.get(id)?.manifest,
+    ids: () => [...running.keys()],
+    need,
+    text,
+    notePath,
+  }),
+);
 
 window.addEventListener('message', (e) => {
   const id = e.source ? windows.get(e.source as Window) : undefined;

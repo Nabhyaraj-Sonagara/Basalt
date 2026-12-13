@@ -1,10 +1,33 @@
 import { Button, SearchField, SettingRow, SettingsGroup, Toggle } from '@basalt/ui';
-import { useEffect, useState } from 'react';
-import type { CatalogEntry, PluginInfo } from '../../shared/api';
+import { Fragment, useEffect, useState } from 'react';
+import type { CatalogEntry, ObsidianCatalogEntry, PluginInfo } from '../../shared/api';
 import { api, errorToast } from '../lib/actions';
 import { FEATURES, setFeatureOn, useFeatures } from '../lib/features';
 import { PERMISSION_TEXT, loadPlugins, missingPermissions, removePlugin, setPluginEnabled } from '../lib/plugins';
 import { getState, setState, toast, useStore } from '../lib/store';
+import type { ObsidianRuntime } from '../lib/obsidianHost';
+import { ObsidianSlot } from './ObsidianSlot';
+
+const list = (xs: string[]) => xs.map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join(', ');
+
+/** How well an Obsidian plugin works in Basalt, and where it came from, in a few sentences. */
+export function describeObsidian(p: PluginInfo, rt: ObsidianRuntime | undefined): string {
+  const m = p.manifest!;
+  const o = m.obsidian!;
+  const by = `v${m.version}${m.author ? ` by ${m.author}` : ''}.`;
+  const missing = [...new Set([...o.gaps, ...(rt?.missing ?? [])])];
+  let works: string;
+  if (rt?.error) works = `It stopped with an error: ${rt.error}`;
+  else if (o.support === 'unlikely') works = `May not work in Basalt.${missing.length ? ` Not available here: ${list(missing)}.` : ''}`;
+  else if (!missing.length) works = 'Should work in Basalt.';
+  else works = `Partly works in Basalt. Not available here: ${list(missing)}.`;
+  const from = o.source
+    ? o.source.verified === 'github'
+      ? `From ${o.source.repo} on GitHub; the files matched GitHub's checksums.`
+      : `From ${o.source.repo} on GitHub. GitHub gave no checksums for this release, so Basalt only recorded the files' hashes.`
+    : 'Installed from a folder.';
+  return [m.description, by, works, from].filter(Boolean).join(' ');
+}
 
 function describe(p: PluginInfo): string {
   const m = p.manifest!;
@@ -16,10 +39,13 @@ function describe(p: PluginInfo): string {
 function confirmEnable(p: PluginInfo): void {
   const m = p.manifest!;
   const asks = m.permissions.length ? m.permissions.map((x) => `• ${PERMISSION_TEXT[x]}`).join('\n') : '• Nothing beyond adding commands and status text';
+  const message = m.obsidian
+    ? `${m.name} is an Obsidian plugin. Basalt runs it in a sandbox with no internet access. It can read and change all notes in this hive.${m.obsidian.support === 'likely' ? '' : ' Some parts of it may not work in Basalt.'}\n\nOnly turn on plugins you trust.`
+    : `${m.name} will run in a sandbox with no internet access. It asks to:\n${asks}\n\nOnly turn on plugins you trust.`;
   setState({
     prompt: {
       title: `Turn on ${m.name}?`,
-      message: `${m.name} will run in a sandbox with no internet access. It asks to:\n${asks}\n\nOnly turn on plugins you trust.`,
+      message,
       label: '',
       value: '',
       confirm: 'Turn on',
@@ -74,6 +100,123 @@ export function newerVersion(a: string, b: string): boolean {
 }
 
 function BrowsePlugins() {
+  const [source, setSource] = useState<'basalt' | 'obsidian'>('basalt');
+  return (
+    <>
+      <div className="seg plugin-tabs" role="tablist" aria-label="Plugin list">
+        {(['basalt', 'obsidian'] as const).map((x) => (
+          <button key={x} role="tab" aria-selected={source === x} className={source === x ? 'on' : ''} onClick={() => setSource(x)}>
+            {x === 'basalt' ? 'Basalt' : 'Obsidian'}
+          </button>
+        ))}
+      </div>
+      {source === 'basalt' ? <BasaltPlugins /> : <ObsidianPlugins />}
+    </>
+  );
+}
+
+const cleanError = (err: unknown) => (err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err));
+const PAGE = 50;
+
+function ObsidianPlugins() {
+  const plugins = useStore((s) => s.plugins);
+  const enabled = useStore((s) => s.pluginsEnabled);
+  const [entries, setEntries] = useState<ObsidianCatalogEntry[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [busy, setBusy] = useState('');
+  const load = (q: string, offset: number, refresh = false) => {
+    setError('');
+    api()
+      .plugins.obsidianCatalog(q, offset, PAGE, refresh)
+      .then((r) => {
+        setTotal(r.total);
+        setEntries((prev) => (offset ? [...(prev ?? []), ...r.entries] : r.entries));
+      })
+      .catch((err) => setError(cleanError(err)));
+  };
+  useEffect(() => {
+    const t = window.setTimeout(() => load(query.trim(), 0), query ? 200 : 0);
+    return () => clearTimeout(t);
+  }, [query]);
+  const installed = new Map(plugins.filter((p) => p.manifest).map((p) => [p.manifest!.id, p]));
+
+  const install = async (e: ObsidianCatalogEntry) => {
+    setBusy(e.id);
+    try {
+      await api().plugins.installObsidian(e.id);
+      await loadPlugins();
+      const p = getState().plugins.find((x) => x.manifest?.id === e.id);
+      if (p) confirmEnable(p);
+      else toast({ tone: 'success', title: `${e.name} is installed`, body: 'Turn it on in Installed.' });
+    } catch (err) {
+      errorToast(`Couldn't install ${e.name}`, err);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <SettingsGroup
+      title="Obsidian plugins"
+      description="Community plugins made for Obsidian. Basalt downloads a plugin from its author's GitHub release when you install it, and runs it in a sandbox without internet access. Many work in Basalt; some use parts of Obsidian that Basalt does not have. After you install one, Installed shows how well it works."
+    >
+      <div className="plugin-search">
+        <SearchField placeholder="Search Obsidian plugins" value={query} onChange={(e) => setQuery(e.target.value)} shortcut={null} />
+        <Button size="sm" variant="quiet" onClick={() => load(query.trim(), 0, true)}>
+          Refresh
+        </Button>
+      </div>
+      {error ? (
+        <SettingRow label="Couldn't load Obsidian's plugin list" description={error}>
+          <Button size="sm" variant="secondary" onClick={() => load(query.trim(), 0, true)}>
+            Try again
+          </Button>
+        </SettingRow>
+      ) : !entries ? (
+        <SettingRow label="Loading Obsidian's plugin list…" />
+      ) : entries.length ? (
+        <>
+          {entries.map((e) => {
+            const have = installed.get(e.id);
+            const other = have && !have.manifest?.obsidian;
+            return (
+              <SettingRow
+                key={e.id}
+                label={e.name}
+                description={[e.description, `By ${e.author}. ${e.downloads.toLocaleString()} downloads.`, e.installable ? '' : "Basalt can't install it: its id has capital letters or other characters Basalt doesn't allow."]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                {have ? (
+                  <Button size="sm" variant="quiet" disabled>
+                    {other ? 'A Basalt plugin has this id' : enabled[e.id] ? 'Installed, on' : 'Installed'}
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="primary" disabled={!!busy || !e.installable} onClick={() => void install(e)}>
+                    {busy === e.id ? 'Installing…' : 'Install'}
+                  </Button>
+                )}
+              </SettingRow>
+            );
+          })}
+          {entries.length < total ? (
+            <div className="plugin-more">
+              <Button size="sm" variant="quiet" onClick={() => load(query.trim(), entries.length)}>
+                Show more
+              </Button>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <SettingRow label={query.trim() ? 'No Obsidian plugins match your search' : "Obsidian's plugin list is empty"} />
+      )}
+    </SettingsGroup>
+  );
+}
+
+function BasaltPlugins() {
   const plugins = useStore((s) => s.plugins);
   const enabled = useStore((s) => s.pluginsEnabled);
   const [list, setList] = useState<CatalogEntry[] | null>(null);
@@ -85,7 +228,7 @@ function BrowsePlugins() {
     api()
       .plugins.catalog(refresh)
       .then(setList)
-      .catch((err) => setError(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err)));
+      .catch((err) => setError(cleanError(err)));
   };
   useEffect(() => load(), []);
   const installed = new Map(plugins.filter((p) => p.manifest).map((p) => [p.manifest!.id, p]));
@@ -181,25 +324,40 @@ function BuiltInFeatures() {
 function InstalledPlugins({ onBrowse }: { onBrowse: () => void }) {
   const plugins = useStore((s) => s.plugins);
   const enabled = useStore((s) => s.pluginsEnabled);
+  const obsidian = useStore((s) => s.obsidian);
+  const [options, setOptions] = useState<string | null>(null);
   return (
     <>
       <SettingsGroup
         title="Plugins"
-        description="Plugins add commands, status text and panels. They live in this hive's .basalt/plugins folder, run in a sandbox without internet access, and can only touch your notes if you allow it."
+        description="Plugins add commands, status text and panels. They live in this hive's .basalt/plugins folder, run in a sandbox without internet access, and can only touch your notes if you allow it. Obsidian plugins run through Basalt's Obsidian layer."
       >
         {plugins.length ? (
           plugins.map((p) =>
             p.manifest ? (
+              <Fragment key={p.folder}>
               <SettingRow
-                key={p.folder}
                 label={p.manifest.name}
+                badge={p.manifest.obsidian ? 'Obsidian' : undefined}
                 description={
                   enabled[p.manifest.id] && missingPermissions(p.manifest, enabled[p.manifest.id]).length
                     ? `Paused: this version also asks to ${missingPermissions(p.manifest, enabled[p.manifest.id]).map((x) => PERMISSION_TEXT[x].toLowerCase()).join(' and ')}. Turn it off and on to allow that.`
-                    : describe(p)
+                    : p.manifest.obsidian
+                      ? describeObsidian(p, enabled[p.manifest.id] ? obsidian[p.manifest.id] : undefined)
+                      : describe(p)
                 }
               >
                 <span className="hotkey-cell">
+                  {p.manifest.obsidian && enabled[p.manifest.id] && obsidian[p.manifest.id]?.settingsTab ? (
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      aria-expanded={options === p.manifest.id}
+                      onClick={() => setOptions(options === p.manifest!.id ? null : p.manifest!.id)}
+                    >
+                      Options
+                    </Button>
+                  ) : null}
                   <Toggle
                     label={`Turn ${p.manifest.name} on or off`}
                     checked={!!enabled[p.manifest.id]}
@@ -210,6 +368,12 @@ function InstalledPlugins({ onBrowse }: { onBrowse: () => void }) {
                   </Button>
                 </span>
               </SettingRow>
+              {options === p.manifest.id && enabled[p.manifest.id] && obsidian[p.manifest.id]?.settingsTab ? (
+                <div className="obsidian-options">
+                  <ObsidianSlot id={p.manifest.id} surface="settings" label={`${p.manifest.name} options`} />
+                </div>
+              ) : null}
+              </Fragment>
             ) : (
               <SettingRow key={p.folder} label={p.folder} description={`Can't load: ${p.error}`}>
                 <Button size="sm" variant="quiet" onClick={() => void removePlugin(p)}>

@@ -2,6 +2,7 @@ import { useRef, useSyncExternalStore } from 'react';
 import { LinkResolver, extOf, isNote, type Occlusion } from '@basalt/core/browser';
 import type { HiveSnapshot, NoteSummary, PluginInfo, PluginPermission } from '../../shared/api';
 import { getAppearance } from './appearance';
+import type { ObsidianRuntime } from './obsidianHost';
 
 export type ViewKind = 'note' | 'page' | 'canvas' | 'comb' | 'image' | 'pdf' | 'file' | 'empty' | 'search' | 'table' | 'review' | 'cards' | 'stats';
 export type EditMode = 'live' | 'source' | 'reading';
@@ -112,6 +113,8 @@ export interface State {
   pluginsEnabled: Record<string, PluginPermission[]>;
   /** Status bar text set by running plugins, by plugin id. */
   pluginStatus: Record<string, string>;
+  /** What running Obsidian plugins reported (ready, errors, missing API, settings, views). */
+  obsidian: Record<string, ObsidianRuntime>;
   /** In a pop-out window: the note it shows. Pop-outs don't save the workspace layout. */
   popout: string | null;
 }
@@ -172,6 +175,7 @@ let state: State = {
   plugins: [],
   pluginsEnabled: {},
   pluginStatus: {},
+  obsidian: {},
   popout: null,
 };
 

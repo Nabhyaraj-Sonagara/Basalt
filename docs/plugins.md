@@ -66,7 +66,7 @@ Paths are relative to the hive, like `Projects/Plan.md` (`.md` is added if there
 Settings → Plugins has three tabs:
 
 - **Installed**: the plugins in this hive's `.basalt/plugins` folder. Turn each on or off, or remove it.
-- **Browse**: plugins from the list in this repository, [`plugins/registry.json`](../plugins/registry.json). Install copies a plugin into `.basalt/plugins`. It starts off, and Basalt asks before it turns it on. When the list has a newer version of a plugin you have, the button says **Update to vX**.
+- **Browse**: plugins from the list in this repository, [`plugins/registry.json`](../plugins/registry.json). Install copies a plugin into `.basalt/plugins`. It starts off, and Basalt asks before it turns it on. When the list has a newer version of a plugin you have, the button says **Update to vX**. Switch Browse to **Obsidian** to find plugins from Obsidian's community list (see [Obsidian plugins](#obsidian-plugins)).
 - **Built-in**: parts of Basalt that you can turn off for this hive, such as the AI assistant, flashcards, daily notes, Comb view, canvas and sync. A feature that is off hides its commands, panels and settings page. Your notes stay as they are. The hive keeps this choice in `.basalt/features.json`.
 
 ### How installs are checked
@@ -82,3 +82,43 @@ The list gives each plugin's GitHub repository, branch and folder, and the SHA-2
 The app reads the list from the `main` branch, so a plugin shows in Browse after the change is merged.
 
 To try a list before it's pushed, start Basalt with `BASALT_PLUGIN_REGISTRY` set to the path of a local `registry.json`. Basalt then installs the files from the folders next to it.
+
+## Obsidian plugins
+
+Basalt can run many plugins written for Obsidian. Browse → **Obsidian** lists Obsidian's community plugins, most downloaded first. You can also copy an Obsidian plugin folder (`manifest.json`, `main.js` and maybe `styles.css`) into `.basalt/plugins` and click **Reload**.
+
+### How they run
+
+An Obsidian plugin runs in the same sandbox as other Basalt plugins: a frame with no internet, no Node.js and no access to the disk. Before the plugin, Basalt loads its own copy of Obsidian's plugin API ([`apps/desktop/src/main/obsidian/shim.js`](../apps/desktop/src/main/obsidian/shim.js)), written from Obsidian's public API documentation. The copy asks Basalt for everything by message. Obsidian lets every plugin read and change all notes, so Basalt asks you for both when you turn one on.
+
+What works:
+
+- The plugin lifecycle, `loadData` and `saveData` (kept in `.basalt/plugins/<id>/data.json`), and settings tabs (Installed → **Options**).
+- Commands (in the command palette), including editor commands, and ribbon icons (as commands).
+- Status bar items (in Basalt's status bar), notices, dialogs (`Modal`, `SuggestModal`, `FuzzySuggestModal`), and menus inside its settings and views.
+- Views (`ItemView`) in the right sidebar.
+- The vault (read, create, change, rename, trash), the metadata cache (frontmatter, headings, links, tags, backlinks), `FileManager.processFrontMatter`, and workspace events such as `file-open`.
+- The editor: reading and changing the open note and its selection.
+- Helpers such as `moment` (English), `parseYaml`, `normalizePath`, `setIcon` (Lucide icons) and `MarkdownRenderer`.
+
+What doesn't work yet:
+
+- Editor extensions (CodeMirror), Markdown post-processors and code block processors, and suggestions while typing.
+- Items in file and editor menus, `obsidian://` links and other file types.
+- Internet access (`requestUrl`, `fetch`) and Node.js or Electron (`fs`, `child_process`, …). Plugins see `Platform.isDesktopApp` as false.
+- Changes to Obsidian's own window (its ribbon, title bar, tabs and CSS classes), Obsidian's own commands and other plugins' commands.
+
+Before you turn a plugin on, Installed says how well it should work, from a quick look at its code. After it starts, Basalt adds what the plugin tried to use that Basalt doesn't have.
+
+### Where they come from
+
+Basalt never copies or stores Obsidian plugins anywhere else. When you install one, Basalt reads the plugin's version from `manifest.json` in the author's GitHub repository, then downloads `manifest.json`, `main.js` and `styles.css` from that GitHub release, the same way Obsidian does. Each plugin keeps its own license. Basalt checks:
+
+- that every download comes from GitHub,
+- that each file matches the SHA-256 checksum GitHub publishes for the release (newer releases have one), and refuses a file that doesn't,
+- that the manifest names the same plugin and version.
+
+When GitHub publishes no checksums for a release, Basalt still installs it, records the files' SHA-256 in `.basalt-source.json`, and says so under Installed. A Basalt plugin with the same id is never replaced. Obsidian plugin ids must be lowercase letters, digits and dashes to install in Basalt (a few in the list aren't).
+
+For tests, set `BASALT_OBSIDIAN_LIST` to a local copy of `community-plugins.json`. [`examples/obsidian-plugins/basalt-obsidian-sample`](../examples/obsidian-plugins/basalt-obsidian-sample) is a small Obsidian-style plugin that the end-to-end tests run.
+

@@ -715,6 +715,81 @@ await step('plugins: turning one off removes its commands', async () => {
   assert.equal(JSON.parse(read('.basalt/plugins.json')).enabled['e2e-probe'], undefined);
 });
 
+// Runs a command from the palette; if that fails, says what the window showed, and closes the palette
+// so that the next steps can still use it.
+const obsidianPalette = async (command) => {
+  try {
+    await palette(command);
+  } catch (err) {
+    const seen = await page.evaluate(() => ({
+      focus: `${document.activeElement?.tagName}.${document.activeElement?.className}`,
+      palette: document.querySelector('.palette-wrap input')?.value ?? null,
+      settings: !!document.querySelector('.settings'),
+      dialog: document.querySelector('.dialog')?.textContent?.slice(0, 120) ?? null,
+      toasts: [...document.querySelectorAll('.bs-toast')].map((t) => t.textContent?.slice(0, 120)),
+    }));
+    await page.keyboard.press('Escape');
+    throw new Error(`${String(err.message).split('\n')[0]} | seen: ${JSON.stringify(seen)}`);
+  }
+};
+
+await step('Obsidian plugins: settings, commands, editor, dialog and view through the API layer', async () => {
+  await clearToasts();
+  const dir = join(hive, '.basalt/plugins');
+  cpSync(join(root, 'examples/obsidian-plugins/basalt-obsidian-sample'), join(dir, 'basalt-obsidian-sample'), { recursive: true });
+  await page.keyboard.press(`${mod}+O`);
+  await page.keyboard.type('Welcome');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.cm-content');
+  await page.keyboard.press(`${mod}+,`);
+  await page.locator('.settings-nav button:text("Plugins")').click();
+  await page.locator('button:has-text("Reload")').click();
+  const row = page.locator('.bs-setting', { hasText: 'Obsidian sample' });
+  assert.match(await row.innerText(), /Obsidian/);
+  assert.match(await row.innerText(), /Should work in Basalt/);
+  await row.locator('[role=switch]').click();
+  assert.match(await page.locator('.dialog').innerText(), /is an Obsidian plugin/);
+  await page.locator('.dialog button:has-text("Turn on")').click();
+  await page.locator('.dialog').waitFor({ state: 'detached' });
+  const frame = 'iframe[data-plugin="basalt-obsidian-sample"]';
+
+  // Its settings tab shows in place, under the plugin's row.
+  await row.locator('button:has-text("Options")').click({ timeout: 10000 });
+  await page.waitForSelector(`${frame}.obsidian-shown[data-layer="settings"]`);
+  const options = page.frameLocator(frame);
+  await options.locator('.setting-item-name', { hasText: 'Greeting' }).waitFor({ timeout: 10000 });
+  await shot('25b-obsidian-settings');
+  await page.keyboard.press('Escape');
+  await page.locator('.settings').waitFor({ state: 'detached' });
+  await page.waitForSelector(`${frame}:not(.obsidian-shown)`, { state: 'attached' });
+
+  await page.waitForFunction(() => /^sample(: Welcome| ready)$/.test(document.querySelector('.plugin-status[data-plugin="basalt-obsidian-sample"]')?.textContent ?? ''), null, { timeout: 10000 });
+  await obsidianPalette('Obsidian sample: Say hello');
+  await page.getByText('Hello from the sample').waitFor({ timeout: 5000 });
+
+  // An editor command changes the open note through Basalt's editor.
+  await page.locator('.cm-content').click();
+  await page.keyboard.press(`${mod}+End`);
+  await obsidianPalette('Obsidian sample: Insert date');
+  await sleep(900);
+  assert.match(read('Welcome.md'), /Saturday, 12 December 2026/);
+
+  // A dialog covers the window; its button closes it.
+  await obsidianPalette('Obsidian sample: Open dialog');
+  await page.waitForSelector(`${frame}.obsidian-shown[data-layer="modal"]`);
+  await options.locator('.sample-modal-text', { hasText: 'Hello from the sample' }).waitFor({ timeout: 5000 });
+  await shot('25c-obsidian-dialog');
+  await options.locator('button:has-text("Close")').click();
+  await page.waitForSelector(`${frame}:not(.obsidian-shown)`, { state: 'attached' });
+
+  // A view opens in the right sidebar.
+  await obsidianPalette('Obsidian sample: Open view');
+  await showRight();
+  await page.waitForSelector(`${frame}.obsidian-shown[data-layer="view"]`, { timeout: 10000 });
+  await options.locator('.sample-view-list li').first().waitFor({ timeout: 10000 });
+  await shot('25d-obsidian-view');
+});
+
 await step('flashcards: study a deck, the card gets an id, the review is logged, undo works', async () => {
   await clearToasts();
   writeFileSync(join(hive, 'Spaced.md'), '---\ndeck: Geography\n---\n#cards\n\nThe capital of France :: Paris\nBonjour ::: Hello\n\n{{c1::Basalt}} is a volcanic rock.\n');

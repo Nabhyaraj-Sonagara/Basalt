@@ -11,6 +11,7 @@ import { useAppearance } from '../lib/appearance';
 import { api, errorToast, openPath } from '../lib/actions';
 import { activeTab, getState, noteTitle, setState, toast, useStore, type RightView } from '../lib/store';
 import { PLUGIN_SANDBOX, pluginUrl, registerPluginWindow } from '../lib/plugins';
+import { ObsidianSlot } from './ObsidianSlot';
 import { panelAllowed, useFeatures } from '../lib/features';
 
 function useActiveNotePath(): string | null {
@@ -303,8 +304,10 @@ function PluginPanel({ id, name, panel }: { id: string; name: string; panel: str
 function PluginPanels() {
   const plugins = useStore((s) => s.plugins);
   const enabled = useStore((s) => s.pluginsEnabled);
+  const obsidian = useStore((s) => s.obsidian);
   const shown = plugins.filter((p) => p.manifest?.panel && enabled[p.manifest.id]);
-  if (!shown.length)
+  const views = Object.entries(obsidian).filter(([id, r]) => r.view && enabled[id]);
+  if (!shown.length && !views.length)
     return (
       <EmptyState compact icon="command" title="No plugin panels">
         Turn on a plugin that has a panel in Settings → Plugins.
@@ -314,6 +317,12 @@ function PluginPanels() {
     <div className="plugin-panels">
       {shown.map((p) => (
         <PluginPanel key={p.manifest!.id} id={p.manifest!.id} name={p.manifest!.name} panel={p.manifest!.panel!} />
+      ))}
+      {views.map(([id, r]) => (
+        <section key={`obsidian-${id}`} className="plugin-panel obsidian-view">
+          <div className="panel-label">{r.view!.title}</div>
+          <ObsidianSlot id={id} surface="view" label={r.view!.title} />
+        </section>
       ))}
     </div>
   );
@@ -342,7 +351,9 @@ export function RightPanel() {
   const path = useActiveNotePath();
   const isNote = useStore((s) => activeTab(s)?.kind === 'note');
   const { hiddenPanels, extraPanels } = useAppearance();
-  const hasPluginPanels = useStore((s) => s.plugins.some((p) => p.manifest?.panel && s.pluginsEnabled[p.manifest.id]));
+  const hasPluginPanels = useStore(
+    (s) => s.plugins.some((p) => p.manifest?.panel && s.pluginsEnabled[p.manifest.id]) || Object.entries(s.obsidian).some(([id, r]) => r.view && s.pluginsEnabled[id]),
+  );
   const hasCard = useStore((s) => !!s.focusCard);
   useFeatures();
   const shown = (p: (typeof PANELS)[number]) => {
