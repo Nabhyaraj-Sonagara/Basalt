@@ -783,7 +783,7 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
 <p>The tab has three parts: <b>Installed</b>, <b>Browse</b> and <b>Built-in</b>.</p>
 <ul>
 <li><b>Installed</b> lists the plugins in this hive. Each plugin has a toggle. Plugins start off. Before you turn one on, Basalt shows what it can do and asks you to confirm. If a new version asks for more permissions, Basalt pauses the plugin until you turn it back on. <b>Install from a folder</b> → <b>Choose folder…</b> copies a plugin into the hive. <b>Plugins folder</b> → <b>Reload</b> picks up plugins you or your AI agent added to the folder by hand.</li>
-<li><b>Browse</b> is the plugin marketplace. See <a href="#marketplace">The plugin marketplace</a>.</li>
+<li><b>Browse</b> is the plugin marketplace. See <a href="#marketplace">The plugin marketplace</a> and <a href="#obsidian-plugins">Obsidian plugins</a>.</li>
 <li><b>Built-in</b> lists parts of Basalt that you can turn off for this hive: the AI assistant, flashcards, daily notes, Comb view, canvas, mind maps, HTML pages, note tables, related notes, Connect with MCP and sync. A part that is off hides its commands, panels and settings page. Your notes do not change. The hive keeps this choice in <code>.basalt/features.json</code>.</li>
 </ul>
 <h3 id="marketplace">The plugin marketplace</h3>
@@ -800,6 +800,10 @@ ANTHROPIC_API_KEY=… basalt -H ~/Notes ask 'What did I decide about the launch?
 </table>
 </div>
 <p>Basalt checks each install. It downloads files only from GitHub, and it refuses a plugin if a file does not match the checksum in the list. If an install fails, the version you had stays as it was. To add a plugin to the list, see <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/blob/main/docs/plugins.md#the-plugin-marketplace">docs/plugins.md</a>.</p>
+<h3 id="obsidian-plugins">Obsidian plugins</h3>
+<p>Basalt can run many plugins written for Obsidian. <b>Browse</b> → <b>Obsidian</b> lists Obsidian's community plugins, most downloaded first. Search by name, then click <b>Install</b>. You can also copy an Obsidian plugin folder into <code>.basalt/plugins/</code> and click <b>Reload</b>. Installed shows an <b>Obsidian</b> badge and a line that says how well the plugin should work in Basalt. Its settings open under <b>Options</b>.</p>
+<p>Basalt does not keep copies of Obsidian plugins. When you install one, Basalt downloads it from the author's GitHub release and checks each file against the checksum that GitHub publishes. An Obsidian plugin runs in the same sandbox as other plugins, with no internet access. Obsidian lets plugins read and change all notes, so Basalt asks you for both when you turn one on.</p>
+<p>Commands, editor commands, settings, dialogs, views in the right sidebar, status bar text and note files work. Editor extensions, changes to reading view, suggestions while you type, file and editor menus, <code>obsidian://</code> links, internet access and desktop-only plugins do not work yet. See <a href="https://github.com/Nabhyaraj-Sonagara/Basalt/blob/main/docs/plugins.md#obsidian-plugins">docs/plugins.md</a> for the full list.</p>
 <h3 id="plugin-sandbox">The sandbox and permissions</h3>
 <p>Plugins run in sandboxed frames with no internet access and no access to Basalt, the disk or other frames. A plugin loads its own files by relative path. Everything else goes through the <code>basalt</code> SDK, which checks each call against the plugin's permissions: <code>read</code> to read notes, <code>write</code> to create and change them. Plugins cannot read or write anything in <code>.basalt/</code>.</p>
 <pre><code>{
